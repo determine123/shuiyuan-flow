@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'app_state.dart';
 import 'forum_api.dart';
 import 'models.dart';
+import 'shuiyuan_auth.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,17 +31,36 @@ class ShuiyuanApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: state,
-    builder: (context, _) => MaterialApp(
-      title: '源流 · Shuiyuan Flow',
-      debugShowCheckedModeBanner: false,
-      locale: const Locale('zh', 'CN'),
-      supportedLocales: const [Locale('zh', 'CN')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      themeMode: state.themeMode,
-      theme: _theme(Brightness.light),
-      darkTheme: _theme(Brightness.dark),
-      home: HomePage(state: state, startupError: startupError),
-    ),
+    builder: (context, _) {
+      final brightness = switch (state.themeMode) {
+        ThemeMode.light => Brightness.light,
+        ThemeMode.dark => Brightness.dark,
+        ThemeMode.system =>
+          WidgetsBinding.instance.platformDispatcher.platformBrightness,
+      };
+      final dark = brightness == Brightness.dark;
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+          systemNavigationBarColor:
+              dark ? const Color(0xFF111919) : const Color(0xFFF5F8F8),
+          systemNavigationBarIconBrightness:
+              dark ? Brightness.light : Brightness.dark,
+        ),
+        child: MaterialApp(
+          title: '源流 · Shuiyuan Flow',
+          debugShowCheckedModeBanner: false,
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: const [Locale('zh', 'CN')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          themeMode: state.themeMode,
+          theme: _theme(Brightness.light),
+          darkTheme: _theme(Brightness.dark),
+          home: HomePage(state: state, startupError: startupError),
+        ),
+      );
+    },
   );
   ThemeData _theme(Brightness brightness) {
     final scheme = ColorScheme.fromSeed(
@@ -123,6 +144,10 @@ class _HomePageState extends State<HomePage> {
   bool loading = true, loadingMore = false, hasMore = true;
   String? error;
   int page = 0, generation = 0;
+  String _loadedQuery = '';
+  int? _loadedCategory;
+  final ScrollController _feedController = ScrollController();
+  double _feedOffset = 0;
   late ForumRepository repository;
   @override
   void initState() {
@@ -152,6 +177,7 @@ class _HomePageState extends State<HomePage> {
     if (more && (loading || loadingMore || !hasMore)) return;
     final token = more ? generation : ++generation;
     final source = repository;
+    final changed = query != _loadedQuery || categoryId != _loadedCategory;
     setState(() {
       error = null;
       if (more) {
@@ -160,6 +186,8 @@ class _HomePageState extends State<HomePage> {
         loading = true;
         loadingMore = false;
         page = 0;
+        // 搜索词或分类变化时先清空上一次结果：新查询失败不应继续展示旧列表。
+        if (changed) topics = [];
       }
     });
     try {
@@ -174,6 +202,8 @@ class _HomePageState extends State<HomePage> {
       setState(() {
         categories = cats;
         page = nextPage;
+        _loadedQuery = query;
+        _loadedCategory = categoryId;
         hasMore = result.isNotEmpty;
         topics = more
             ? [
@@ -194,10 +224,27 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  void _selectTab(int next) {
+    if (next == tab) return;
+    if (tab == 0 && _feedController.hasClients) _feedOffset = _feedController.offset;
+    setState(() => tab = next);
+    if (next == 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_feedController.hasClients) return;
+        _feedController.jumpTo(
+          _feedOffset
+              .clamp(0.0, _feedController.position.maxScrollExtent)
+              .toDouble(),
+        );
+      });
+    }
+  }
+
   @override
   void dispose() {
     debounce?.cancel();
     search.dispose();
+    _feedController.dispose();
     widget.state.removeListener(_stateChanged);
     super.dispose();
   }
@@ -286,7 +333,7 @@ class _HomePageState extends State<HomePage> {
             NavigationRail(
               extended: MediaQuery.sizeOf(context).width >= 1100,
               selectedIndex: tab,
-              onDestinationSelected: (i) => setState(() => tab = i),
+              onDestinationSelected: _selectTab,
               destinations: List.generate(
                 4,
                 (i) => NavigationRailDestination(
@@ -316,7 +363,7 @@ class _HomePageState extends State<HomePage> {
           ? null
           : NavigationBar(
               selectedIndex: tab,
-              onDestinationSelected: (i) => setState(() => tab = i),
+              onDestinationSelected: _selectTab,
               destinations: List.generate(
                 4,
                 (i) => NavigationDestination(
@@ -420,6 +467,8 @@ class _HomePageState extends State<HomePage> {
             : RefreshIndicator(
                 onRefresh: () => _load(),
                 child: ListView(
+                  key: const PageStorageKey<String>('shuiyuan-feed-list'),
+                  controller: _feedController,
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
@@ -1320,12 +1369,86 @@ class ConnectPage extends StatefulWidget {
 
 class _ConnectPageState extends State<ConnectPage> {
   final keyInput = TextEditingController(), clientId = TextEditingController();
+  final cipherInput = TextEditingController(), backendInput = TextEditingController();
+  ShuiyuanAuthSession? session;
   bool busy = false;
+  bool showManual = false;
+
+  @override
+  void initState() {
+    super.initState();
+    backendInput.text = widget.state.backendUri?.toString() ?? '';
+  }
+
   @override
   void dispose() {
     keyInput.dispose();
     clientId.dispose();
+    cipherInput.dispose();
+    backendInput.dispose();
     super.dispose();
+  }
+
+  Future<bool> _applyBackend() async {
+    final ok = await widget.state.setBackendUri(backendInput.text);
+    if (!ok && mounted) showMessage(context, '代理地址无效，请填写 http(s) 开头的完整地址');
+    return ok;
+  }
+
+  Future<void> _startAuth() async {
+    if (!await _applyBackend()) return;
+    setState(() => busy = true);
+    try {
+      final next = ShuiyuanAuthSession.create();
+      session = next;
+      final uri = next.authorizeUri();
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        throw const ForumException('无法打开系统浏览器，请检查设备浏览器设置');
+      }
+      if (mounted) showMessage(context, '授权页已打开，登录后复制密文粘贴到下方');
+    } catch (e) {
+      if (mounted) showMessage(context, e);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _bindCipher() async {
+    if (!await _applyBackend()) return;
+    final active = session;
+    if (active == null) {
+      showMessage(context, '请先点击「发起授权」');
+      return;
+    }
+    setState(() => busy = true);
+    try {
+      final key = active.decryptKey(cipherInput.text);
+      await widget.state.connect(key, active.clientId);
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(() => busy = false);
+        showMessage(context, e);
+      }
+    }
+  }
+
+  Future<void> _bindManual() async {
+    if (!await _applyBackend()) return;
+    if (keyInput.text.trim().isEmpty || clientId.text.trim().isEmpty) {
+      showMessage(context, '请填写密钥和 Client ID');
+      return;
+    }
+    setState(() => busy = true);
+    try {
+      await widget.state.connect(keyInput.text, clientId.text);
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(() => busy = false);
+        showMessage(context, e);
+      }
+    }
   }
 
   @override
@@ -1335,45 +1458,71 @@ class _ConnectPageState extends State<ConnectPage> {
       padding: const EdgeInsets.all(24),
       children: [
         const Text(
-          '使用站方认可的 Discourse User API Key 和对应 Client ID。密钥需要相应的 read/write 权限。请勿输入 jAccount 密码或管理员 API Key。',
+          '推荐使用水源社区 User API Key 授权（与 Dela 相同的 RSA 协议）：本机生成 RSA-2048 密钥对，浏览器完成 jAccount 登录后把页面显示的密文整段复制回来，仅在本机解密，私钥不落盘。需要站方许可与 read/write 权限；请勿输入 jAccount 密码或管理员 API Key。',
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 20),
         TextField(
-          controller: clientId,
-          decoration: const InputDecoration(labelText: 'Client ID'),
+          controller: backendInput,
+          decoration: const InputDecoration(
+            labelText: '同源代理地址（可选）',
+            helperText: '留空直连水源；填写 http(s) 地址可复用代理缓存与额度保护',
+            border: OutlineInputBorder(),
+          ),
           autocorrect: false,
+          enableSuggestions: false,
         ),
         const SizedBox(height: 16),
-        TextField(
-          controller: keyInput,
-          obscureText: true,
-          enableSuggestions: false,
-          autocorrect: false,
-          decoration: const InputDecoration(labelText: 'User API Key'),
+        FilledButton.icon(
+          onPressed: busy ? null : _startAuth,
+          icon: const Icon(Icons.open_in_browser),
+          label: Text(busy ? '处理中…' : '发起授权并打开浏览器'),
         ),
-        const SizedBox(height: 24),
-        FilledButton(
-          onPressed: busy
-              ? null
-              : () async {
-                  if (keyInput.text.trim().isEmpty ||
-                      clientId.text.trim().isEmpty) {
-                    showMessage(context, '请填写密钥和 Client ID');
-                    return;
-                  }
-                  setState(() => busy = true);
-                  try {
-                    await widget.state.connect(keyInput.text, clientId.text);
-                    if (context.mounted) Navigator.pop(context);
-                  } catch (e) {
-                    if (context.mounted) {
-                      setState(() => busy = false);
-                      showMessage(context, e);
-                    }
-                  }
-                },
-          child: Text(busy ? '正在验证授权…' : '验证并连接'),
+        if (session != null) ...[
+          const SizedBox(height: 16),
+          TextField(
+            controller: cipherInput,
+            maxLines: 4,
+            minLines: 2,
+            decoration: const InputDecoration(
+              labelText: '粘贴授权页密文',
+              helperText: '包含 BEGIN/END 或中间 base64 内容均可，请整段复制',
+              border: OutlineInputBorder(),
+            ),
+            autocorrect: false,
+            enableSuggestions: false,
+          ),
+          const SizedBox(height: 12),
+          FilledButton.tonal(
+            onPressed: busy ? null : _bindCipher,
+            child: const Text('解密并连接'),
+          ),
+        ],
+        const SizedBox(height: 20),
+        TextButton(
+          onPressed: () => setState(() => showManual = !showManual),
+          child: Text(showManual ? '收起手动填写' : '已有密钥？手动填写 Client ID / API Key'),
         ),
+        if (showManual) ...[
+          const SizedBox(height: 12),
+          TextField(
+            controller: clientId,
+            decoration: const InputDecoration(labelText: 'Client ID'),
+            autocorrect: false,
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: keyInput,
+            obscureText: true,
+            enableSuggestions: false,
+            autocorrect: false,
+            decoration: const InputDecoration(labelText: 'User API Key'),
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton(
+            onPressed: busy ? null : _bindManual,
+            child: Text(busy ? '正在验证授权…' : '验证并连接'),
+          ),
+        ],
       ],
     ),
   );

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'backend_client.dart';
 import 'forum_api.dart';
 import 'models.dart';
 
@@ -15,6 +16,10 @@ class AppState extends ChangeNotifier {
   List<Draft> drafts = [];
   ThemeMode themeMode = ThemeMode.system;
   String? username;
+  Uri? backendUri;
+  BackendClient? backendClient;
+  String? _cachedKey;
+  String? _cachedClientId;
   AppState(
     this.prefs, {
     FlutterSecureStorage? secureStorage,
@@ -30,6 +35,9 @@ class AppState extends ChangeNotifier {
       (e) => e.name == prefs.getString('theme'),
       orElse: () => ThemeMode.system,
     );
+    final defined = const String.fromEnvironment('BACKEND_URL');
+    setBackendUri(defined.isNotEmpty ? defined : prefs.getString('backend_url'),
+        persist: false);
   }
   String get _scope => repository.isDemo ? 'demo' : 'live-$username';
   void _loadLocalData() {
@@ -63,7 +71,57 @@ class AppState extends ChangeNotifier {
     if (!communityAccessEnabled || prefs.getBool('live_mode') != true) return;
     final key = await secureStorage.read(key: 'shuiyuan_api_key');
     final id = await secureStorage.read(key: 'shuiyuan_client_id');
-    if (key != null && id != null) await connect(key, id);
+    if (key != null && id != null) {
+      _cachedKey = key;
+      _cachedClientId = id;
+      await connect(key, id);
+    }
+  }
+
+  /// 可选同源代理：留空则直连水源；配置后复用 web/ 服务的缓存与限流保护。
+  Future<bool> setBackendUri(String? raw, {bool persist = true}) async {
+    final trimmed = raw?.trim() ?? '';
+    final parsed = BackendClient.tryParse(trimmed.isNotEmpty ? trimmed : null);
+    if (trimmed.isNotEmpty && parsed == null) return false;
+    backendUri = parsed?.base;
+    backendClient?.close();
+    backendClient = parsed;
+    if (persist) {
+      if (parsed == null) {
+        await prefs.remove('backend_url');
+      } else {
+        await prefs.setString('backend_url', parsed.base.toString());
+      }
+    }
+    if (_cachedKey != null && _cachedClientId != null &&
+        repository is DiscourseRepository) {
+      final next = DiscourseRepository(
+        apiKey: _cachedKey!,
+        clientId: _cachedClientId!,
+        proxy: backendUri,
+      );
+      try {
+        final user = await next.currentUser();
+        repository.close();
+        repository = next;
+        username = user;
+        _loadLocalData();
+      } catch (_) {
+        next.close();
+      }
+    }
+    notifyListeners();
+    return true;
+  }
+
+  Future<BackendConfig?> discoverBackendConfig() async {
+    final client = backendClient;
+    if (client == null) return null;
+    try {
+      return await client.config();
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> connect(String key, String clientId) async {
@@ -72,6 +130,7 @@ class AppState extends ChangeNotifier {
     final next = DiscourseRepository(
       apiKey: key.trim(),
       clientId: clientId.trim(),
+      proxy: backendUri,
     );
     try {
       final user = await next.currentUser();
@@ -84,6 +143,8 @@ class AppState extends ChangeNotifier {
       repository.close();
       repository = next;
       username = user;
+      _cachedKey = key.trim();
+      _cachedClientId = clientId.trim();
       _loadLocalData();
       notifyListeners();
     } catch (_) {
@@ -99,6 +160,8 @@ class AppState extends ChangeNotifier {
     repository.close();
     repository = DemoRepository();
     username = null;
+    _cachedKey = null;
+    _cachedClientId = null;
     _loadLocalData();
     notifyListeners();
   }

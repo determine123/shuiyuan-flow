@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'backend_client.dart';
 import 'models.dart';
 
 /// 正式联调由构建配置启用；默认只使用本地演示数据。
@@ -37,27 +38,53 @@ class DiscourseRepository implements ForumRepository {
   final String apiKey;
   final String clientId;
   final Uri origin;
+  final Uri? proxy;
+
+  /// 水源社区 User API Key 实测额度：每 60 秒 20 次（参考 Dela）。
+  static const int _budgetLimit = 20;
+  static const Duration _budgetWindow = Duration(seconds: 60);
+  final List<DateTime> _sentAt = [];
+  final Map<int, String> _categorySlugs = {};
+
   DiscourseRepository({
     required this.apiKey,
     required this.clientId,
     http.Client? client,
     Uri? origin,
+    this.proxy,
   }) : client = client ?? http.Client(),
        origin = origin ?? Uri.parse(communityOrigin);
   @override
   bool get isDemo => false;
+
+  void _checkBudget() {
+    final now = DateTime.now();
+    _sentAt.removeWhere((t) => now.difference(t) >= _budgetWindow);
+    if (_sentAt.length >= _budgetLimit) {
+      throw const ForumException('请求达到水源社区限额（20 次/60 秒），请稍候再试。');
+    }
+    _sentAt.add(now);
+  }
 
   Future<Map<String, dynamic>> _request(
     String path, {
     Map<String, String>? query,
     Map<String, String>? body,
   }) async {
-    final uri = origin.resolve(path).replace(queryParameters: query);
-    final headers = {
+    _checkBudget();
+    final uri = proxy != null
+        ? proxy!.resolve('/api/discourse$path').replace(queryParameters: query)
+        : origin.resolve(path).replace(queryParameters: query);
+    final headers = <String, String>{
       'Accept': 'application/json',
-      'User-Api-Key': apiKey,
-      'User-Api-Client-Id': clientId,
       'User-Agent': 'ShuiyuanFlow/0.2.0',
+      if (proxy != null) ...{
+        'X-Shuiyuan-Key': apiKey,
+        'X-Shuiyuan-Client-Id': clientId,
+      } else ...{
+        'User-Api-Key': apiKey,
+        'User-Api-Client-Id': clientId,
+      },
     };
     try {
       final request = http.Request(body == null ? 'GET' : 'POST', uri)
@@ -70,13 +97,11 @@ class DiscourseRepository implements ForumRepository {
       if (response.statusCode >= 300 && response.statusCode < 400) {
         throw const ForumException('接口要求跳转，请在浏览器检查账号或重新授权。');
       }
-      if (response.statusCode == 401 || response.statusCode == 403) {
-        throw const ForumException('授权失效或权限不足，请检查站方配置和访问密钥。');
-      }
-      if (response.statusCode == 429)
-        throw const ForumException('请求过于频繁，请稍后重试。');
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw ForumException('请求失败（HTTP ${response.statusCode}），请稍后重试。');
+      if (response.statusCode == 401 || response.statusCode == 403 ||
+          response.statusCode == 429 || response.statusCode >= 400) {
+        throw proxy != null
+            ? BackendClient.errorFrom(response)
+            : _discourseError(response);
       }
       final data = jsonDecode(utf8.decode(response.bodyBytes));
       if (data is! Map<String, dynamic>)
@@ -95,6 +120,24 @@ class DiscourseRepository implements ForumRepository {
 
   @override
   Future<List<ForumCategory>> categories() async {
+    // 优先使用 /site.json：包含分类 slug 与自定义表情，Dela 实测 slug 路由更稳定。
+    try {
+      final site = await _request('/site.json');
+      final raw = (site['site'] as Map?)?['categories'] as List?;
+      if (raw != null && raw.isNotEmpty) {
+        final result = <ForumCategory>[];
+        for (final e in raw) {
+          final map = Map<String, dynamic>.from(e as Map);
+          final category = ForumCategory.fromJson(map);
+          final slug = map['slug'] as String?;
+          if (slug != null && slug.isNotEmpty) _categorySlugs[category.id] = slug;
+          if ((map['parent_category_id'] as int?) == null) result.add(category);
+        }
+        if (result.isNotEmpty) return result;
+      }
+    } catch (_) {
+      // 站点未开放 /site.json 时回退到 /categories.json。
+    }
     final j = await _request('/categories.json');
     return ((j['category_list'] as Map)['categories'] as List)
         .map((e) => ForumCategory.fromJson(Map<String, dynamic>.from(e)))
@@ -108,16 +151,18 @@ class DiscourseRepository implements ForumRepository {
     String query = '',
   }) async {
     final searching = query.trim().isNotEmpty;
+    final slug = categoryId == null ? null : _categorySlugs[categoryId];
+    final categoryRoute = slug != null ? slug : '$categoryId';
     final j = await _request(
       searching
           ? '/search.json'
           : categoryId == null
           ? '/latest.json'
-          : '/c/$categoryId/l/latest.json',
+          : '/c/$categoryRoute/l/latest.json',
       query: searching
           ? {
               'q':
-                  '${query.trim()}${categoryId == null ? '' : ' category:$categoryId'}',
+                  '${query.trim()}${categoryId == null ? '' : ' category:$categoryRoute'}',
               'page': '${page + 1}',
             }
           : {'page': '$page'},
@@ -144,13 +189,20 @@ class DiscourseRepository implements ForumRepository {
 
   @override
   Future<List<ForumPost>> morePosts(int topicId, List<int> ids) async {
-    final j = await _request(
-      '/t/$topicId/posts.json',
-      query: {for (var i = 0; i < ids.length; i++) 'post_ids[$i]': '${ids[i]}'},
-    );
-    return ((j['post_stream'] as Map)['posts'] as List)
-        .map((e) => ForumPost.fromJson(Map<String, dynamic>.from(e)))
-        .toList();
+    final result = <ForumPost>[];
+    // Dela 实测每批 post_ids 不超过 100 个。
+    for (var start = 0; start < ids.length; start += 100) {
+      final batch = ids.skip(start).take(100).toList();
+      final j = await _request(
+        '/t/$topicId/posts.json',
+        query: {for (var i = 0; i < batch.length; i++) 'post_ids[$i]': '${batch[i]}'},
+      );
+      final posts = (j['post_stream'] as Map?)?['posts'] as List? ?? [];
+      result.addAll(
+        posts.map((e) => ForumPost.fromJson(Map<String, dynamic>.from(e))),
+      );
+    }
+    return result;
   }
 
   @override
@@ -182,6 +234,21 @@ class DiscourseRepository implements ForumRepository {
       ((await _request('/session/current.json'))['current_user']
               as Map)['username']
           as String;
+  ForumException _discourseError(http.Response response) {
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      return const ForumException('授权失效或权限不足，请检查站方配置和访问密钥。');
+    }
+    if (response.statusCode == 429) {
+      final retry = response.headers['retry-after'];
+      return ForumException(
+        retry != null && int.tryParse(retry) != null
+            ? '水源社区请求额度已用尽，请在 ${retry} 秒后重试。'
+            : '水源社区请求额度已用尽（约 20 次/60 秒），请稍后重试。',
+      );
+    }
+    return ForumException('请求失败（HTTP ${response.statusCode}），请稍后重试。');
+  }
+
   @override
   void close() => client.close();
 }

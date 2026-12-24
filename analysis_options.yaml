@@ -1,1 +1,1 @@
-analyzer: {exclude: [build/**, android/**, ios/**, windows/**, macos/**, linux/**]}
+analyzer: {exclude: [build/**, android/**, ios/**, windows/**, macos/**, linux/**, web/**]}
