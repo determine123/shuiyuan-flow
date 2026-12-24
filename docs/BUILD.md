@@ -1,6 +1,6 @@
 # 五端构建与联调
 
-`.github/workflows/build.yml` 提供手动触发的五端构建矩阵，不会自动发布或推送仓库。本次尚未在远端运行；iOS 产物没有签名，不是可直接分发安装的 IPA。
+`.github/workflows/build.yml` 提供手动触发的五端构建矩阵，不会自动发布或推送仓库。本次尚未在远端运行；iOS 产物没有签名，不是可直接分发安装的 IPA。push/PR 门禁见 `ci.yml`，`v*` tag 发版见 `release.yml`（细节见 [发版流程](release.md)）。
 
 ## Android
 
@@ -15,7 +15,7 @@ adb -s <serial> shell am start -W -n io.determine.shuiyuan_flow/.MainActivity
 
 APK 为测试签名，不是商店发行签名；升级需保持同一签名，不能假定与历史聊天中 APK 的签名一致。旧版签名冲突时请先导出重要数据，不自动卸载用户应用。
 
-交付架构限定为 ARM64 与 x86_64。`disable-abi-filtering=true` 只关闭 Flutter 插件自动覆盖集合的行为，实际过滤由 `app/build.gradle.kts` 的 `ndk.abiFilters` 执行。打包后应运行上述检查，确认每个声明架构都有 `libflutter.so`，避免 JNI 插件单独带入 ARMv7 导致安装后无法启动。
+交付架构限定为 ARM64 与 x86_64。`disable-abi-filtering=true` 只关闭 Flutter 插件自动覆盖集合的行为，实际过滤由 `app/build.gradle.kts` 的 `ndk.abiFilters` 执行。打包后应运行上述检查，确认 ABI 未超出白名单且 Flutter 引擎架构符合预期，避免 JNI 插件单独带入 ARMv7 导致安装后无法启动。`check-apk.py` 支持 `--mode debug|release`、`--abis` 与 `--engine-abis`；debug 包检查 `kernel_blob.bin` 与双架构，release 包检查 `libapp.so` 与引擎架构一致，x86_64 仅含插件库时不会误报。
 
 ## iOS / macOS
 
