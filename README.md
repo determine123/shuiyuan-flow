@@ -1,10 +1,12 @@
 # 源流 · Shuiyuan Flow
 
+[![CI 门禁](https://github.com/determine123/shuiyuan-flow/actions/workflows/ci.yml/badge.svg)](https://github.com/determine123/shuiyuan-flow/actions/workflows/ci.yml) [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE) [![Release](https://img.shields.io/github/v/release/determine123/shuiyuan-flow?include_prereleases)](https://github.com/determine123/shuiyuan-flow/releases)
+
 面向上海交通大学水源社区的非官方现代化移动与桌面客户端，基于 Flutter 开发，目标覆盖 Android、iOS、Windows、macOS、Linux，让手机阅读与桌面浏览拥有一致、自然的体验。
 
 “流畅、优雅”是项目的设计目标。当前以离线 MVP 验证阅读、内容整理与跨平台交互，性能结论以实际设备和测试记录为准。
 
-[项目介绍](https://determine123.github.io/note/writing/2026-11-07-shuiyuan-flow/) · [MVP 规划与前后端契约](docs/MVP_PLAN.md) · [构建指南](docs/BUILD.md) · [反馈问题](https://github.com/determine123/shuiyuan-flow/issues) · [参与开发](CONTRIBUTING.md)
+[项目介绍](https://determine123.github.io/note/writing/2026-11-07-shuiyuan-flow/) · [MVP 规划与前后端契约](docs/MVP_PLAN.md) · [开发环境](docs/development.md) · [发版流程](docs/release.md) · [变更日志](CHANGELOG.md) · [构建指南](docs/BUILD.md) · [AGENTS.md](AGENTS.md) · [反馈问题](https://github.com/determine123/shuiyuan-flow/issues) · [参与开发](CONTRIBUTING.md)
 
 默认运行**离线体验模式**，数据均为虚构，不访问真实论坛。真实社区需要书面许可、站方 User API 配置和用户授权。
 
@@ -107,7 +109,17 @@ Android 安装与启动复验脚本见 `scripts/verify-android.ps1`，详细说�
 `lib/main.dart`：自适应 UI、阅读与编辑流程。  
 `lib/shuiyuan_auth.dart`：与 Dela 兼容的 RSA-2048 + nonce User API Key 授权解密。  
 `web/server.mjs` + `web/api.js` + `web/app.js`：PWA 移动端与无状态同源代理（契约 v1.1.0）。  
-`docs/MVP_PLAN.md`：MVP 边界、功能拆解、页面原型与前后端契约。
+`docs/MVP_PLAN.md`：MVP 边界、功能拆解、页面原型与前后端契约。  
+`AGENTS.md` + `cliff.toml` + `CHANGELOG.md`：AI/贡献者约定、变更日志生成与版本记录。  
+`.github/workflows/`：`ci.yml` 门禁、`build.yml` 五端手动构建、`release.yml` tag 发版。
+
+## 仓库工程化
+
+参考 [Lingyan000/fluxdo](https://github.com/Lingyan000/fluxdo) 的仓库组织方式，补齐了便于协作与审查的骨架：`AGENTS.md` 约定、`CHANGELOG.md` + `git-cliff` 配置、拆分后的[开发环境](docs/development.md)与[发版流程](docs/release.md)、CI 门禁与 `v*` tag 自动发版、Release 说明模板、Issue / PR 模板与 VS Code 配置。
+
+发版前门禁由 `ci.yml` 执行（`flutter analyze`、`flutter test`、浏览体验验收、`node --test`），tag 触发 `release.yml` 构建 arm64 Release APK 并按模板创建 Release；`scripts/check-apk.py` 同时支持 debug 与 release 产物的 ABI 校验。变更日志由 Conventional Commits 经 `cliff.toml` 分组生成，人工审阅后入库。
+
+这一层只借鉴工程化做法，不引入上游的 mise / melos / Riverpod / Dio / Rust 等工具链；根 README 保留最短体验路径，工程细节放在 `docs/`。
 
 ## 参考与许可证
 
