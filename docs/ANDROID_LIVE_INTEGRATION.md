@@ -29,3 +29,17 @@ Client ID 在 Discourse 协议中是客户端唯一标识，不一定由站方�
 - `test/api_test.dart` 使用本地 Mock HTTP；通过此测试不代表真实水源接口已兼容。
 
 参考：[水源社区协议](https://shuiyuan.sjtu.edu.cn/tos)、[Discourse User API 规范](https://meta.discourse.org/t/user-api-keys-specification/48536)。
+
+## 参考 Dela 的真实站点实测要点
+
+以下来自 `Chang-Yo/Dela` 的 `src/sjtu/shuiyuan` 模块，供取得许可后的联调对照；本项目尚未在真实站点完成联调，不把这些结论当作源流自身的测试结果。
+
+1. **授权流程**：`GET /user-api-key/new?scopes=read,write&application_name=...&client_id=...&nonce=...&public_key=...`，站点展示 RSA 加密密文，客户端用内存中的 2048 位私钥（PKCS#1 v1.5）解密并校验 nonce，得到 `key` 与 `clientId`。Dela 实测不带 `auth_redirect`；解除绑定调用 `/user-api-key/revoke`。
+2. **站点结构**：完整分类树（含子分类）、`top_tags` 与 `custom_emoji` 来自 `/site.json`，`categories.json` 不含子分类对象。
+3. **分类与标签路由**：分类端点需要 slug，形如 `/c/<slug>/<id>.json`；「精品」是中文 tag，实测仅 `/tag/精品.json` 有效，slug 形态会 404。
+4. **字段形态**：水源 topic 的 `tags` 元素是 `{id,name,slug}` 对象而非字符串；楼主信息需由 `posters[].user_id` 联查 `topic_list` 顶层 `users[]`；楼层点赞数在 `actions_summary`（`id=2`）而非顶层字段；`highest_post_number` 可能大于 `posts_count`（删楼）。
+5. **分页与楼层**：下一页直接从 `more_topics_url` 取得；`/t/<id>/posts.json?post_ids[]=...` 单次最多 100 个 id（200 个会被学校网关拦截）；跳楼读取 `/t/<id>/<postNumber>.json`。
+6. **额度与权限**：User API Key 实测约每 60 秒 20 次请求；429 需按 `retry-after` 退避。`DELETE /post_actions/<id>.json?post_action_type_id=2` 取消点赞被站点 403 拒绝（write scope 不含 `post_actions#destroy`），已点赞只能到网页端撤销。
+7. **媒体与 HTML**：同站图片匿名访问会被登录墙拦下，需要带凭据代理；`aside.quote` 中站点生成的引用摘要可能把 HTML 转义成文字并截断，应截断残片并给出「查看原楼层」链接。
+
+`web/` 手机客户端已按上述要点实现；Flutter 端的完整真实联调仍需在取得许可后按本文件前述步骤执行。

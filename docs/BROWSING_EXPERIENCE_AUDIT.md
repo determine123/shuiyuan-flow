@@ -63,3 +63,14 @@ flutter test integration_test/browsing_metrics_test.dart -d <android-emulator-id
 原始文件：`artifacts/ux/acceptance.txt`、`native-metrics.txt`、`metrics.json`、`cold-start.json`、`cold-start-*.txt`、`restored-runtime.txt`、`restored-home.png`。采样集成测试框架结束时会卸载测试应用；本次已备份并恢复测试模拟器的原始数据。复跑时请使用专用测试模拟器，不要直接用于个人设备。
 
 建议处理顺序：先修复两项阅读连续性问题，再用真实 Android/iOS 设备执行 profile 性能测试，覆盖真实图片和长会话；最后补齐各桌面系统的原生交互验收。完成这些之前，对外描述宜为“支持基础浏览的 Flutter 跨平台 MVP，持续优化阅读体验”。
+
+## 后续修复记录（2026-12-24）
+
+针对上述两项复现问题已修改 `lib/main.dart`：
+
+1. **列表位置恢复**：首页 `ListView` 增加 `PageStorageKey` 与常驻 `_HomePageState` 的 `ScrollController`；切换标签时保存偏移，回到发现页后在下一帧恢复并 clamp 到当前最大滚动范围。
+2. **搜索错误隔离**：记录最近一次成功加载对应的查询词与分类；当搜索词或分类发生变化时清空旧结果，新查询失败只显示该查询的错误与重试，普通刷新失败保留旧数据并提示来源。
+
+同期新增 `web/` 手机浏览器客户端（PWA + 无状态代理），已在桌面浏览器 800×600 视口下验证首页、阅读器、设置与主题交互。
+
+**2026-12-25 复验**：在 D 盘 Flutter 3.47.9 / Dart 3.13.7 工具链下执行 `flutter analyze`（0 issues）、`flutter test`（34/34 通过）与 `flutter test qa/browsing_acceptance_test.dart`（7/7 通过），两项浏览连续性修复及窄屏/大字体/横屏/搜索乱序场景均验收通过；并构建出 Release APK（`COMMUNITY_ACCESS_ENABLED=true`）。同期 Web 后端按 `/api/v1` 契约重构，`node --test web/test/*.test.mjs` 5/5 通过。真机 Profile 性能采样仍待在安卓设备上完成。
