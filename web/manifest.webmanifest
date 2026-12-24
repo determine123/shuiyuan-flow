@@ -1,0 +1,13 @@
+{
+  "name": "源流 · 水源社区移动版",
+  "short_name": "源流",
+  "description": "面向上海交通大学水源社区的非官方移动阅读器",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f8f8",
+  "theme_color": "#087f83",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

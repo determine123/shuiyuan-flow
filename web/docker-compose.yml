@@ -1,0 +1,16 @@
+services:
+  shuiyuan-flow-mobile:
+    build: .
+    image: shuiyuan-flow-mobile:latest
+    container_name: shuiyuan-flow-mobile
+    restart: unless-stopped
+    ports:
+      - "4173:4173"
+    environment:
+      HOST: 0.0.0.0
+      PORT: "4173"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
