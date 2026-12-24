@@ -1,0 +1,77 @@
+name: 发版
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要补发的 tag（须已存在，例如 v0.2.0）'
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  release:
+    name: 构建 Android APK 并发布
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: 校验 tag
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          [[ "$TAG" == v* ]] || { echo "TAG 必须为 v* 格式（workflow_dispatch 请填写 tag）"; exit 1; }
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/setup-java@v6.2.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: 构建 arm64 Release APK
+        run: |
+          flutter build apk --release --target-platform android-arm64 \
+            --dart-define=COMMUNITY_ACCESS_ENABLED=true
+      - name: 校验 APK 架构与引擎
+        run: python scripts/check-apk.py build/app/outputs/flutter-apk/app-release.apk --mode release --engine-abis arm64-v8a
+      - name: 生成 Release 说明
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          VERSION="${TAG#v}"
+          sed "s/VERSION/${VERSION}/g" .github/release_template.md > release-notes.md
+          echo "版本: ${VERSION}"
+      - name: 创建或复用 Release 并上传 APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          ASSET="shuiyuan-flow-${TAG}-arm64.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG 已存在，仅上传附件"
+          else
+            PRERELEASE=""
+            if [[ "$TAG" == *-* ]]; then PRERELEASE="--prerelease"; fi
+            gh release create "$TAG" --title "源流 $TAG" --notes-file release-notes.md $PRERELEASE
+          fi
+          gh release upload "$TAG" "$APK#$ASSET" --clobber
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: shuiyuan-flow-${{ inputs.tag || github.ref_name }}-arm64
+          if-no-files-found: error
+          path: build/app/outputs/flutter-apk/app-release.apk

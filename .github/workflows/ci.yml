@@ -1,0 +1,47 @@
+name: CI 门禁
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flutter:
+    name: Flutter 静态检查与测试
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - name: 浏览体验专项验收
+        run: flutter test qa/browsing_acceptance_test.dart
+
+  web:
+    name: Web 代理语法与契约测试
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Node 版本
+        run: node --version
+      - name: 语法检查
+        run: |
+          for f in web/*.mjs web/*.js web/test/*.mjs; do node --check "$f"; done
+      - name: 服务端契约测试
+        run: node --test web/test/*.test.mjs
+      - name: 镜像构建预检
+        run: docker build --check web 2>/dev/null || echo "docker build --check 不可用，跳过（不影响门禁）"
