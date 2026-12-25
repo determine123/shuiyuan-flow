@@ -3878,7 +3878,7 @@ class SettingsPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '版本 0.3.2 · 非官方客户端\nAndroid / iOS / Windows / macOS / Linux',
+                  '版本 0.3.3 · 非官方客户端\nAndroid / iOS / Windows / macOS / Linux',
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 10),
@@ -3912,7 +3912,7 @@ class SettingsPage extends StatelessWidget {
                       onPressed: () => showLicensePage(
                         context: context,
                         applicationName: '源流 · Shuiyuan Flow',
-                        applicationVersion: '0.3.2',
+                        applicationVersion: '0.3.3',
                       ),
                       child: const Text('开源许可证'),
                     ),
@@ -4739,7 +4739,7 @@ class _ProfilePageState extends State<ProfilePage> {
             onTap: () => showLicensePage(
               context: context,
               applicationName: '源流 · Shuiyuan Flow',
-              applicationVersion: '0.3.2',
+              applicationVersion: '0.3.3',
             ),
           ),
         ],

@@ -2,13 +2,21 @@
 
 源流 · Shuiyuan Flow 的版本变更记录。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，提交信息遵循 Conventional Commits，可由 `git cliff` 按 `cliff.toml` 生成（见 [发版流程](docs/release.md)）。
 
-版本号取自 `pubspec.yaml`（`0.3.2+5`），Git tag 使用 `vX.Y.Z`。
+版本号取自 `pubspec.yaml`（`0.3.3+6`），Git tag 使用 `vX.Y.Z`。
 
 ## [Unreleased]
 
 ### 🌟 新功能
 
 - 官网（`website/`）：参考 LinDo 官网设计体系重做首页——瓷白 / 曜暗配色与暖琥珀强调色、斜置视觉幕墙 Hero（倾斜滚动的界面截图与源流 UI 微卡）、磨砂微颗粒功能矩阵、全端体验指标栏、平台下载矩阵（Android APK / Web PWA / Windows / Linux / iOS·macOS / 源码）、隐私说明、截图画廊、常见问题与截图灯箱；支持浅深色切换、预览主题切换（浅色 / 深色截图对照）、移动端折叠菜单与无横向溢出的响应式布局。
+
+## [0.3.3] - 2026-12-26
+
+### 🐛 修复
+
+- **直连模式下站内图片仍打不开（v0.3.2 的回归）**：`CommunityImageLoader` 请求 `shuiyuan.sjtu.edu.cn` 时发送了 `X-Shuiyuan-Key` / `X-Shuiyuan-Client-Id`，这是本仓库同源代理的自定义头；直连水源时 Discourse 只认 `User-Api-Key` / `User-Api-Client-Id`，请求等同匿名，受保护的 `/uploads/` 图片返回 404（客户端显示「图片不存在或已被删除」）。现在按请求目标自动选择头：直连用 `User-Api-*`，经 `/api/media` 代理用 `X-Shuiyuan-*`。
+- **经代理加载图片漏发凭据**：`_fetch` 用 `isCommunityMediaUrl(url)` 判断是否带凭据头，代理地址（`http://<host>:<port>/api/media?url=...`）不匹配水源域名，凭据头从未发出；现在同时识别代理地址（`MediaAuth.isProxyUrl`，含局域网 IP 变化后的 `/api/media?url=` 形式）。
+- 版本号升级为 `0.3.3`（应用内关于页、开源许可页、`User-Agent`）。新增测试覆盖直连 `User-Api-*`、代理 `X-Shuiyuan-*`、代理地址漏发回归与 `isProxyUrl` 边界。
 
 ## [0.3.2] - 2026-12-26
 

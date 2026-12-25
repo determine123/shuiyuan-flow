@@ -34,13 +34,43 @@ class MediaAuth {
   bool get hasCredentials =>
       apiKey != null && apiKey!.isNotEmpty && clientId != null && clientId!.isNotEmpty;
 
-  /// 组装给站内请求的凭据头。
-  Map<String, String> credentialHeaders() => {
+  /// 判断目标地址是否是我方同源代理（`<proxy>/api/media`）。
+  ///
+  /// 代理地址可能与 [proxy] 的写法略有差异（例如局域网 IP 变化后缓存里的旧地址），
+  /// 只要路径是 `/api/media` 就按代理请求处理，确保凭据头不会漏发。
+  bool isProxyUrl(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || !uri.hasScheme) return false;
+    if (uri.path != '/api/media') return false;
+    final base = proxy;
+    if (base != null &&
+        uri.host == base.host &&
+        uri.port == base.port &&
+        (base.scheme.isEmpty || uri.scheme == base.scheme)) {
+      return true;
+    }
+    return uri.queryParameters.containsKey('url');
+  }
+
+  /// 组装给站内直连请求的凭据头（Discourse User API 标准头）。
+  Map<String, String> siteCredentialHeaders() => {
+    if (hasCredentials) ...{
+      'User-Api-Key': apiKey!,
+      'User-Api-Client-Id': clientId!,
+    },
+  };
+
+  /// 组装给同源代理 `/api/discourse`、`/api/media` 的凭据头（由代理转发上游）。
+  Map<String, String> proxyCredentialHeaders() => {
     if (hasCredentials) ...{
       'X-Shuiyuan-Key': apiKey!,
       'X-Shuiyuan-Client-Id': clientId!,
     },
   };
+
+  /// 按请求目标选择凭据头：代理用 `X-Shuiyuan-*`，直连水源用 `User-Api-*`。
+  Map<String, String> credentialHeadersFor(String url) =>
+      isProxyUrl(url) ? proxyCredentialHeaders() : siteCredentialHeaders();
 
   /// 两个配置是否等价（用于缓存键与变更判断）。
   String get signature =>
@@ -140,11 +170,12 @@ class CommunityImageLoader {
     if (uri == null) {
       throw const MediaLoadException('图片地址无效。', retryable: false);
     }
-    final community = isCommunityMediaUrl(url);
+    final proxyUrl = auth.isProxyUrl(url);
+    final community = proxyUrl || isCommunityMediaUrl(url);
     final headers = <String, String>{
       'Accept': 'image/avif,image/webp,image/*,*/*;q=0.8',
-      'User-Agent': 'ShuiyuanFlow/0.3.2',
-      if (community) ...auth.credentialHeaders(),
+      'User-Agent': 'ShuiyuanFlow/0.3.3',
+      if (community) ...auth.credentialHeadersFor(url),
     };
     http.Response response;
     try {
@@ -268,22 +299,13 @@ ImageProvider imageProviderFor(String url, MediaAuth auth, {int attempt = 0}) {
   if (uri != null && (uri.scheme == 'data' || uri.scheme == 'asset')) {
     return NetworkImage(url);
   }
-  if (isCommunityMediaUrl(url) || _isProxyMedia(url, auth)) {
+  if (isCommunityMediaUrl(url) || auth.isProxyUrl(url)) {
     return CommunityImageProvider(url, auth: auth, attempt: attempt);
   }
   return NetworkImage(url);
 }
 
-bool _isProxyMedia(String url, MediaAuth auth) {
-  final proxy = auth.proxy;
-  if (proxy == null) return false;
-  final uri = Uri.tryParse(url);
-  if (uri == null) return false;
-  return uri.hasScheme &&
-      uri.host == proxy.host &&
-      uri.port == proxy.port &&
-      uri.path == '/api/media';
-}
+bool _isProxyMedia(String url, MediaAuth auth) => auth.isProxyUrl(url);
 
 /// 供 `HtmlWidget.factoryBuilder` 使用的图片工厂：接管网络图片的
 /// [ImageProvider]，让正文里的站内图片同样带凭据加载；其余渲染保持默认行为。

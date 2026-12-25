@@ -21,11 +21,11 @@
 
 ## 下载安装
 
-最新版本 `v0.3.2` · [GitHub Releases](https://github.com/determine123/shuiyuan-flow/releases) · [更新日志](CHANGELOG.md) · [GPL-3.0 开源](LICENSE)
+最新版本 `v0.3.3` · [GitHub Releases](https://github.com/determine123/shuiyuan-flow/releases) · [更新日志](CHANGELOG.md) · [GPL-3.0 开源](LICENSE)
 
 | 平台 | 支持格式与架构 | 状态与获取方式 |
 | --- | --- | --- |
-| Android | APK · arm64-v8a（Android 7.0+，minSdk 24 / targetSdk 36） | **已发布（公开测试）** · 在 [Releases](https://github.com/determine123/shuiyuan-flow/releases/tag/v0.3.2) 下载 `shuiyuan-flow-v0.3.2-arm64.apk`（约 20.1 MiB） |
+| Android | APK · arm64-v8a（Android 7.0+，minSdk 24 / targetSdk 36） | **已发布（公开测试）** · 在 [Releases](https://github.com/determine123/shuiyuan-flow/releases/tag/v0.3.3) 下载 `shuiyuan-flow-v0.3.3-arm64.apk`（约 20.1 MiB） |
 | Windows | 工程源码（Flutter 桌面） | 未发布安装包；Release 编译、原生集成测试与启动曾于 2026-11-07 基线通过，新版界面与桌面对齐改动尚未在真实桌面宿主复跑 |
 | macOS | 工程源码（Flutter 桌面） | 未发布安装包；未在 macOS 宿主验证 |
 | Linux | 工程源码（Flutter 桌面） | 未发布安装包；WSLg 下 Release 编译与原生集成测试通过（2026-11-07 基线），不代表独立 Linux 电脑表现 |
@@ -33,7 +33,7 @@
 | Web / PWA | 现代手机 / 桌面浏览器 | 过渡通道 · `cd web && node server.mjs` → `http://127.0.0.1:4173/`，或 `docker compose up --build` |
 
 > [!IMPORTANT]
-> Android 侧载说明：在 Releases 下载 `shuiyuan-flow-v0.3.2-arm64.apk`（arm64-v8a，21,103,578 字节，SHA-256 `26e5c1e67a03aa37efe290dac0b44c3874f4234ec3666a16b3ca7582457ae47f`），允许「安装未知来源应用」后安装。当前为 **debug 签名**（CN=Android Debug），不是商店正式签名，升级安装需保持同一签名；首次打开为离线演示模式，内容均为虚构。
+> Android 侧载说明：在 Releases 下载 `shuiyuan-flow-v0.3.3-arm64.apk`（arm64-v8a，21,103,578 字节，SHA-256 `20031543843ad0ac389cc4b4e49acad93a3b499aeec9b99d6175ddc3b80909f3`），允许「安装未知来源应用」后安装。当前为 **debug 签名**（CN=Android Debug），不是商店正式签名，升级安装需保持同一签名；首次打开为离线演示模式，内容均为虚构。
 
 源码包含五端工程，不代表五端安装包均已完成，公开仓库不能视为已提供所有平台安装包。请只从本仓库 Releases 下载；不要使用 fluxdo 的安装包或 AltStore 源安装源流，它们属于不同项目。
 
@@ -101,7 +101,7 @@ node server.mjs
 - **无个人服务器**：没有作者服务器、中转或遥测后端，社区请求直接从设备发往站点；`web/` 的 Node.js 同源代理零第三方依赖，只跑在你自己的机器上。
 - **无数据收集**：无统计 SDK、无埋点、无广告、无内购；浏览记录、收藏、草稿、搜索记录只保存在本机并按账号隔离；私有接口与写操作永不缓存、不跨账号共享。
 - **凭据安全**：不收集 jAccount 密码；User API Key 经 RSA-2048 + nonce + PKCS#1 在本机内存解密，私钥不落盘；凭据保存在系统安全存储；退出账号先向站方撤销密钥。
-- **安装包校验**：`v0.3.2` 附件 `shuiyuan-flow-v0.3.2-arm64.apk`（21,103,578 字节，SHA-256 `26e5c1e67a03aa37efe290dac0b44c3874f4234ec3666a16b3ca7582457ae47f`）；`scripts/check-apk.py` 校验 ABI 白名单与引擎架构一致性；发布流程见 [发版流程](docs/release.md)。
+- **安装包校验**：`v0.3.3` 附件 `shuiyuan-flow-v0.3.3-arm64.apk`（21,103,578 字节，SHA-256 `20031543843ad0ac389cc4b4e49acad93a3b499aeec9b99d6175ddc3b80909f3`）；`scripts/check-apk.py` 校验 ABI 白名单与引擎架构一致性；发布流程见 [发版流程](docs/release.md)。
 - **合规红线**：未经许可不得联调真实站点，不得把真实帖子镜像到公开仓库或公开数据库；公开配图只使用离线演示的虚构数据。
 
 ## 参与贡献与反馈
@@ -115,7 +115,7 @@ node server.mjs
 
 ## 后续计划
 
-1. **Android 优先**：Android arm64 Release APK 已随 `v0.3.2` 发布（离线演示 + Dela 兼容 RSA 授权配置，需 `--dart-define=COMMUNITY_ACCESS_ENABLED=true` 启用真实模式）；下一步在安卓真机复跑验收用例并做 Profile 采样。
+1. **Android 优先**：Android arm64 Release APK 已随 `v0.3.3` 发布（离线演示 + Dela 兼容 RSA 授权配置，需 `--dart-define=COMMUNITY_ACCESS_ENABLED=true` 启用真实模式）；下一步在安卓真机复跑验收用例并做 Profile 采样。
 2. 在真实桌面窗口（Windows / macOS / Linux）目检宽屏上下文栏、悬停与快捷键，补充 iOS / macOS 宿主验证与可复现构建记录。
 3. 取得社区许可并确认接口配置后，完善浏览器授权回调，开展真实账号读取联调。
 4. 根据接口许可与实际需求逐步评估图片上传、投票、徽章和通知；这些是规划，尚无完成时间承诺。

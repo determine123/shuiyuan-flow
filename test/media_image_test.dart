@@ -43,17 +43,81 @@ void main() {
           );
         }),
       );
-      const auth = MediaAuth(apiKey: 'key-123', clientId: 'client-abc');
+      const auth = MediaAuth(apiKey: 'key-123', clientId: 'client-123');
       final bytes = await CommunityImageLoader.load(
         'https://shuiyuan.sjtu.edu.cn/uploads/a.jpg',
         auth,
       );
       expect(bytes, [0xFF, 0xD8, 0xFF]);
       expect(requests, hasLength(1));
-      expect(requests.first.headers['X-Shuiyuan-Key'], 'key-123');
-      expect(requests.first.headers['X-Shuiyuan-Client-Id'], 'client-abc');
+      // 直连水源时必须用 Discourse User API 标准头，代理才用 X-Shuiyuan-*。
+      expect(requests.first.headers['User-Api-Key'], 'key-123');
+      expect(requests.first.headers['User-Api-Client-Id'], 'client-123');
+      expect(requests.first.headers.containsKey('X-Shuiyuan-Key'), isFalse);
       expect(requests.first.headers['Accept'], contains('image/'));
       expect(response, isNull);
+    });
+
+    test('经同源代理加载图片时改发 X-Shuiyuan-* 头', () async {
+      final headers = <String, String>{};
+      CommunityImageLoader.debugSetClient(
+        MockClient((request) async {
+          headers.addAll(request.headers);
+          return http.Response.bytes(
+            [9],
+            200,
+            headers: {'content-type': 'image/png'},
+          );
+        }),
+      );
+      final auth = MediaAuth(
+        proxy: Uri.parse('http://192.168.1.5:4173'),
+        apiKey: 'key-p',
+        clientId: 'client-p',
+      );
+      await CommunityImageLoader.load(
+        'http://192.168.1.5:4173/api/media?url=${Uri.encodeQueryComponent('https://shuiyuan.sjtu.edu.cn/uploads/a.png')}',
+        auth,
+      );
+      expect(headers['X-Shuiyuan-Key'], 'key-p');
+      expect(headers['X-Shuiyuan-Client-Id'], 'client-p');
+      expect(headers.containsKey('User-Api-Key'), isFalse);
+    });
+
+    test('代理 /api/media 地址也会携带代理凭据头（修复前漏发）', () async {
+      final headers = <String, String>{};
+      CommunityImageLoader.debugSetClient(
+        MockClient((request) async {
+          headers.addAll(request.headers);
+          return http.Response.bytes(
+            [7],
+            200,
+            headers: {'content-type': 'image/png'},
+          );
+        }),
+      );
+      final auth = MediaAuth(
+        proxy: Uri.parse('http://192.168.1.5:4173'),
+        apiKey: 'key-m',
+        clientId: 'client-m',
+      );
+      final proxied =
+          'http://192.168.1.5:4173/api/media?url=${Uri.encodeQueryComponent('https://shuiyuan.sjtu.edu.cn/uploads/x.png')}';
+      await CommunityImageLoader.load(proxied, auth);
+      expect(headers['X-Shuiyuan-Key'], 'key-m');
+      expect(headers['X-Shuiyuan-Client-Id'], 'client-m');
+    });
+
+    test('isProxyUrl 只匹配同主机同端口的 /api/media', () {
+      final auth = MediaAuth(proxy: Uri.parse('http://192.168.1.5:4173'));
+      expect(auth.isProxyUrl('http://192.168.1.5:4173/api/media?url=x'), isTrue);
+      // 局域网 IP 变化后，带 url= 查询串的 /api/media 仍视为代理图片（避免漏发凭据）。
+      expect(auth.isProxyUrl('http://192.168.1.9:4173/api/media?url=x'), isTrue);
+      expect(auth.isProxyUrl('http://192.168.1.5:4173/api/discourse/latest.json'), isFalse);
+      expect(
+        auth.isProxyUrl('https://shuiyuan.sjtu.edu.cn/uploads/a.png'),
+        isFalse,
+      );
     });
 
     test('未配置凭据时不发送凭据头', () async {
@@ -72,8 +136,9 @@ void main() {
         'https://shuiyuan.sjtu.edu.cn/uploads/b.png',
         MediaAuth.none,
       );
+      expect(headers.containsKey('User-Api-Key'), isFalse);
+      expect(headers.containsKey('User-Api-Client-Id'), isFalse);
       expect(headers.containsKey('X-Shuiyuan-Key'), isFalse);
-      expect(headers.containsKey('X-Shuiyuan-Client-Id'), isFalse);
     });
 
     test('401/403 给出需要登录的提示且不重试', () async {
