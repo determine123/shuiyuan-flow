@@ -2,12 +2,21 @@
 
 源流 · Shuiyuan Flow 的版本变更记录。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，提交信息遵循 Conventional Commits，可由 `git cliff` 按 `cliff.toml` 生成（见 [发版流程](docs/release.md)）。
 
-版本号取自 `pubspec.yaml`（`0.3.0+3`），Git tag 使用 `vX.Y.Z`。
+版本号取自 `pubspec.yaml`（`0.3.1+4`），Git tag 使用 `vX.Y.Z`。
 
 ## [Unreleased]
 
 - 暂无。
 
+## [0.3.1] - 2026-12-25
+
+### 🐛 修复
+
+- 应用内「关于」页版本文案、开源许可页 `applicationVersion` 与网络请求 `User-Agent` 由 `0.2.0` 统一为 `0.3.1`，与 `pubspec.yaml` 版本一致。
+
+### ✅ 测试与工程化
+
+- 复跑全工程 `flutter analyze` 0 issues、`flutter test` 全量与 QA 验收通过；重发 `v0.3.1` Release（Android arm64，debug 签名侧载）。
 ## [0.3.0] - 2026-12-25
 
 ### 🌟 新功能
