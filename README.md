@@ -33,6 +33,8 @@
 | Web / PWA | 现代手机 / 桌面浏览器 | 过渡通道 · `cd web && node server.mjs` → `http://127.0.0.1:4173/`，或 `docker compose up --build` |
 
 > [!IMPORTANT]
+> 从 GitHub 下载的 v0.3.3 与本版签名不同，无法覆盖安装。请先备份草稿、收藏等本地数据，再卸载旧版并安装新版。卸载会清除本地数据，需要重新授权。
+
 > Android 侧载说明：在 Releases 下载 `shuiyuan-flow-v0.3.4-arm64.apk`（arm64-v8a，21,234,710 字节，SHA-256 `c59f281cb9d498034e155fe19be3aed19d4fdaf4a9828619bd55b2c882f32907`），允许「安装未知来源应用」后安装。当前为 **debug 签名**（CN=Android Debug），不是商店正式签名，升级安装需保持同一签名；首次打开为离线演示模式，内容均为虚构。
 
 源码包含五端工程，不代表五端安装包均已完成，公开仓库不能视为已提供所有平台安装包。请只从本仓库 Releases 下载；不要使用 fluxdo 的安装包或 AltStore 源安装源流，它们属于不同项目。
