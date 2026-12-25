@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://determine123.github.io/shuiyuan-flow/sitemap.xml

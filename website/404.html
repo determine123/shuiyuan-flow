@@ -1,2 +1,98 @@
 <!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>页面未找到 · 源流</title><link rel="icon" href="assets/icon.svg"><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f7f2ea;color:#201d1a;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;text-align:center;padding:24px}img{width:64px;border-radius:16px;margin:0 auto 18px}a{color:#a32430;font-weight:600}</style></head><body><main><img src="assets/icon.svg" alt=""><h1>这里没有内容</h1><p>你访问的页面不存在，可能是链接已失效。</p><p><a href="./">返回源流 Shuiyuan Flow 官网</a></p></main></body></html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>页面不存在 — 源流 · Shuiyuan Flow</title>
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <style>
+    :root {
+      --bg: #faf4ea;
+      --surface: #fffdf9;
+      --text: #201c17;
+      --text-2: #5c544a;
+      --text-3: #857b6e;
+      --line: #e2d5c2;
+      --accent: #b91c1c;
+      --on-accent: #fff8f2;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1512;
+        --surface: #12221c;
+        --text: #f2ece1;
+        --text-2: #b9b3a6;
+        --text-3: #8e897d;
+        --line: #263a31;
+        --accent: #ff9d8d;
+        --on-accent: #2a0d0a;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background:
+        radial-gradient(60% 50% at 50% 0%, rgba(185, 28, 28, 0.08), transparent 70%),
+        var(--bg);
+      color: var(--text);
+      font-family: "Inter", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+      line-height: 1.65;
+    }
+    main {
+      width: 100%;
+      max-width: 520px;
+      text-align: center;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      padding: 44px 32px 38px;
+      box-shadow: 0 30px 70px -50px rgba(45, 20, 5, 0.55);
+    }
+    img { width: 72px; height: 72px; border-radius: 22%; }
+    .code {
+      margin: 14px 0 0;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.24em;
+      color: var(--accent);
+    }
+    h1 { margin: 6px 0 0; font-size: 1.6rem; letter-spacing: -0.02em; }
+    p { margin: 10px 0 0; color: var(--text-2); font-size: 0.94rem; }
+    .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 26px; }
+    a.btn {
+      display: inline-flex;
+      align-items: center;
+      height: 44px;
+      padding: 0 20px;
+      border-radius: 12px;
+      font-weight: 650;
+      font-size: 0.94rem;
+      text-decoration: none;
+      border: 1px solid var(--line);
+      color: var(--text);
+      background: var(--surface);
+    }
+    a.btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+    a.btn:hover { filter: brightness(1.05); }
+    .fine { margin-top: 22px; font-size: 0.78rem; color: var(--text-3); }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="assets/icon.svg" alt="源流图标">
+    <p class="code">404</p>
+    <h1>这一页不在源流里</h1>
+    <p>你访问的地址不存在或已移动。回到官网首页，或前往 GitHub 仓库查看文档与源码。</p>
+    <div class="actions">
+      <a class="btn primary" href="./">返回官网首页</a>
+      <a class="btn" href="https://github.com/determine123/shuiyuan-flow" rel="noopener">GitHub 仓库</a>
+    </div>
+    <p class="fine">源流 · Shuiyuan Flow — 上海交通大学水源社区非官方客户端</p>
+  </main>
+</body>
+</html>
