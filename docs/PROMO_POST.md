@@ -92,7 +92,7 @@
 
 五、补充：当前状态与已知限制（如实说）
 
-- Android arm64 Release APK 可侧载安装（Android 7.0+，minSdk 24 / targetSdk 36）。当前为 debug 签名，不是商店正式签名；升级安装需保持同一签名。
+- Android arm64 Release APK 可侧载安装（Android 7.0+，minSdk 24 / targetSdk 36）。当前为 debug 签名，不是商店正式签名；升级安装需保持同一签名。文件哈希（SHA-256 `e6ed3557…`）可在 Release 附件页面核对。
 - 离线演示模式默认开启，内容均为虚构演示数据。
 - 尚未实现：浏览器自动回调跳转（现为复制密文回填）、图片上传、投票、徽章、私信、实时推送。
 - 尚未验证：Android 真机 Profile 性能采样、iOS / macOS 真实宿主窗口目检、正式 release keystore 签名、与真实站点的完整接口联调。发帖 / 回复等写操作接口已实现，但未在真实站点验证，请谨慎使用。
@@ -102,7 +102,7 @@
 
 - GitHub 仓库：https://github.com/determine123/shuiyuan-flow
 - 下载：https://github.com/determine123/shuiyuan-flow/releases
-  - 选择最新版本，附件 shuiyuan-flow-v<版本号>-arm64.apk（arm64-v8a，约 20.1 MiB）；允许「安装未知来源应用」后侧载安装，首次打开为离线演示模式。
+  - 选择最新版本 `v0.3.1`，附件 `shuiyuan-flow-v0.3.1-arm64.apk`（arm64-v8a，21,103,386 字节 / 约 20.1 MiB，SHA-256 `e6ed3557947bd8ac44f86a5d050e418e910c1faffde50c05acecfa6d53eac1cd`）；允许「安装未知来源应用」后侧载安装，首次打开为离线演示模式。
 - 项目介绍文章：https://determine123.github.io/note/writing/2026-11-07-shuiyuan-flow/
 - 问题反馈：https://github.com/determine123/shuiyuan-flow/issues（请勿在 Issue 里粘贴凭据、Cookie 或真实社区帖子）
 - 开源许可：GPL-3.0
@@ -124,6 +124,12 @@
 
 ````text
 源流 v0.3.1 更新日志 · 首个公开版本
+
+【下载信息】
+- Release：https://github.com/determine123/shuiyuan-flow/releases/tag/v0.3.1
+- 附件：shuiyuan-flow-v0.3.1-arm64.apk（arm64-v8a，21,103,386 字节 / 约 20.1 MiB）
+- SHA-256：e6ed3557947bd8ac44f86a5d050e418e910c1faffde50c05acecfa6d53eac1cd
+- 签名：debug 证书（CN=Android Debug），仅可侧载，非商店正式签名
 
 【v0.3.1 修复】
 - 应用内「关于」页与开源许可页的版本号统一为 0.3.1，与安装包版本一致（修复此前关于页仍显示 0.2.0 的问题）。
