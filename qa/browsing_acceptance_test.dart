@@ -18,8 +18,15 @@ class RaceFixture extends BrowsingFixture {
     int page = 0,
     int? categoryId,
     String query = '',
+    String? tag,
   }) {
-    if (query.isEmpty) return super.topics(page: page, categoryId: categoryId);
+    if (query.isEmpty) {
+      return super.topics(
+        page: page,
+        categoryId: categoryId,
+        tag: tag,
+      );
+    }
     return (pending[query] = Completer<List<Topic>>()).future;
   }
 }

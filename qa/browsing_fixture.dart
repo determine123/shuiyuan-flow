@@ -11,6 +11,7 @@ class BrowsingFixture extends DemoRepository {
     int page = 0,
     int? categoryId,
     String query = '',
+    String? tag,
   }) async {
     if (fail) throw const ForumException('合成网络错误，请重试');
     if (page > 0) return [];
@@ -28,14 +29,15 @@ class BrowsingFixture extends DemoRepository {
         .where(
           (t) =>
               (categoryId == null || t.categoryId == categoryId) &&
+              (tag == null || t.tags.contains(tag)) &&
               (query.isEmpty || t.title.contains(query)),
         )
         .toList();
   }
 
   @override
-  Future<TopicThread> thread(int topicId) async => TopicThread(
-    List.generate(
+  Future<TopicThread> thread(int topicId, {int? postNumber}) async {
+    final posts = List.generate(
       40,
       (i) => ForumPost(
         id: topicId * 100 + i,
@@ -47,7 +49,12 @@ class BrowsingFixture extends DemoRepository {
             '<pre><code>final message = "hello Shuiyuan";</code></pre>'
             '<table><tr><th>项目</th><th>说明</th></tr><tr><td>阅读</td><td>合成数据</td></tr></table>',
       ),
-    ),
-    List.generate(40, (i) => topicId * 100 + i),
-  );
+    );
+    final stream = List.generate(40, (i) => topicId * 100 + i);
+    if (postNumber == null) return TopicThread(posts, stream, 40);
+    // 与真实站点一致：/t/<id>/<postNumber>.json 只返回目标附近的一段楼层。
+    final start = (postNumber - 3).clamp(1, 40);
+    final end = (postNumber + 6).clamp(1, 41);
+    return TopicThread(posts.sublist(start - 1, end), stream, 40);
+  }
 }

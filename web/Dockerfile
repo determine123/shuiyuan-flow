@@ -4,6 +4,7 @@ FROM node:20-alpine
 WORKDIR /app
 COPY package.json server.mjs ./
 COPY index.html styles.css app.js api.js data.js sw.js manifest.webmanifest icon.svg ./
+COPY icons ./icons
 
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0

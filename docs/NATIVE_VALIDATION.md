@@ -44,3 +44,11 @@ flutter test integration_test/desktop_native_test.dart -d linux --no-pub --repor
 - 原 Android Debug APK 未变更，SHA-256：`08fe31cee79f4ac4740d7c18603ba92b6e61b14abf51034efd99e4156ad7c7e4`。
 
 原始日志和 Linux 直接窗口截图在 `artifacts/native-validation/`。这些产物仅用于离线 MVP 测试，Windows/Linux 构建与集成日志分别保存，可核对成功输出。
+
+## 2026-12-25 现状说明（界面刷新与桌面体验对齐后）
+
+上文「已验证结果」「集成测试范围」与产物校验值对应 2026-11-07 基线（`0c1114b`，0.2.0+2）的界面；此后已合入「我的」个人中心页、应用设置子页、视觉刷新、图片灯箱与内容字号、宽屏上下文栏与键盘快捷键（见 [CHANGELOG](../CHANGELOG.md) 与 [浏览体验审计](BROWSING_EXPERIENCE_AUDIT.md)）。需求与范围以本节为准：
+
+- **未在真实桌面宿主复跑**：本次环境缺少 Visual Studio C++ 工作负载与 macOS 宿主，未重新执行 `flutter build windows` / `flutter test integration_test/desktop_native_test.dart -d windows`（Linux 宿主亦不可用）。当前桌面相关行为（上下文栏、快捷键、悬停、灯箱方向键、键帽与「快捷操作」卡）仅由 Flutter 组件测试验证，桌面平台分支由 `debugDefaultTargetPlatformOverride` 模拟，不能据此宣称原生桌面通过。Windows / Linux runner 的窗口标题与可执行文件信息已静态统一为「源流 · Shuiyuan Flow」（`windows/runner/main.cpp` 使用 `\u` 转义、`Runner.rc` 的 `FileDescription` / `ProductName`、`linux/runner/my_application.cc` 标题；二进制名与默认 1280×720 尺寸不变，macOS `PRODUCT_NAME` 未改），同样未在桌面宿主编译或目检。
+- **集成测试已同步但未实跑**：`integration_test/desktop_native_test.dart` 已改写为当前界面流程——设置入口改为「我的 → 应用设置」，新增宽屏上下文栏（≥1200px）分类 / 标签 / 重置、`Ctrl/⌘ + 1–4 / K` 快捷键、`Esc` 从阅读页与设置页返回、桌面平台「快捷操作」卡、主题切换改为点击 `ChoiceChip`、协议链接经 `scrollUntilVisible` 确认，并在结束时恢复浏览历史、收藏与主题。该文件通过 `flutter analyze`（0 issues）；另在 Windows 宿主的组件测试环境（Mock 偏好、`TargetPlatform.windows`）按同一步骤在 1280×800、800×600、640×720 三种窗口尺寸走查通过（临时用例未入库，不替代真实桌面后端）。在具备桌面工具链的宿主复跑前，上文「Windows / Linux 原生集成测试通过」只代表旧基线。
+- **更正上文一项过时结论**：「先前 UX 审计的两项问题仍存在（切换标签后返回丢失列表滚动位置；搜索失败时旧结果仍显示）」已在 0.2.0 修复，并由 `qa/browsing_acceptance_test.dart` 7/7 回归覆盖（见 [CHANGELOG](../CHANGELOG.md) 与 [浏览体验审计](BROWSING_EXPERIENCE_AUDIT.md)）。上文其余未验证项（Android 真机 Profile、IME 中文输入、多显示器 / DPI、托盘与系统菜单、独立 Linux 硬件、macOS / iOS 宿主、真实社区联调）仍然有效。

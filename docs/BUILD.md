@@ -46,6 +46,6 @@ flutter build linux
 flutter run --dart-define=COMMUNITY_ACCESS_ENABLED=true
 ```
 
-在设置中填入对应 User API Key 与 Client ID。当前接口使用 `read/write` 能力，具体 scope 与站方限制需联调确认；客户端没有实现 jAccount 密码登录或自动生成密钥授权。密钥仅存于系统安全存储；退出会清除本机凭据，不代表服务器端吊销，应在站点授权设置中进一步撤销。
+在「我的 → 应用设置 → 社区连接」中填入对应 User API Key 与 Client ID。当前接口使用 `read/write` 能力，具体 scope 与站方限制需联调确认；客户端没有实现 jAccount 密码登录或自动生成密钥授权。密钥仅存于系统安全存储；断开 / 退出账号时先调用 `POST /user-api-key/revoke` 尝试在服务器端撤销（`web/` 端经同源代理执行同一流程），403 / 404 视为已失效，其他失败会保留本机凭据并提示重试，成功后才清除本地凭据；真实站点上该接口的可用性需联调确认，也可在站点授权设置中手动撤销。
 
 未经许可的默认离线构建无法连接站点，演示内容不来源于社区。书面许可要求参考 https://shuiyuan.sjtu.edu.cn/tos 。

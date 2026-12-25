@@ -2,17 +2,20 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#087F83">
   <meta name="description" content="源流 · Shuiyuan Flow — 面向上海交通大学水源社区的移动端阅读器">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="源流">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="format-detection" content="telephone=no, email=no, address=no">
   <title>源流 · 水源社区移动版</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" sizes="180x180">
   <link rel="stylesheet" href="/styles.css">
-  <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
 </head>
 <body>
   <div id="app" class="app">
@@ -20,7 +23,12 @@
       <aside class="side-nav" id="sideNav" aria-label="主导航"></aside>
       <div class="content-column">
         <header class="topbar" id="topbar"></header>
-        <main class="main-scroll" id="mainScroll"></main>
+        <main class="main-scroll" id="mainScroll">
+          <div class="pull-indicator" id="pullIndicator" aria-hidden="true">
+            <span class="pull-arrow"></span><span class="pull-spin spinner"></span><span id="pullText">下拉刷新</span>
+          </div>
+          <div id="pageHost"></div>
+        </main>
       </div>
       <aside class="context-rail" id="contextRail" aria-label="站点概览"></aside>
     </div>
@@ -29,6 +37,7 @@
     <div class="modal-layer" id="modalLayer" hidden></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </div>
+  <noscript><p style="padding:24px;text-align:center">源流需要启用 JavaScript 才能使用。</p></noscript>
   <script type="module" src="/app.js"></script>
 </body>
 </html>

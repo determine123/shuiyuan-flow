@@ -96,4 +96,41 @@ void main() {
       throwsA(isA<ForumException>()),
     );
   });
+  test('最近搜索：忽略空串、去重置前、最多保留 8 条、清除并持久化', () async {
+    await state.recordSearch('  ');
+    expect(state.recentSearches, isEmpty);
+    await state.recordSearch(' Flutter ');
+    await state.recordSearch('笔记');
+    await state.recordSearch('Flutter');
+    expect(state.recentSearches, ['Flutter', '笔记']);
+    for (var i = 1; i <= 10; i++) {
+      await state.recordSearch('关键词$i');
+    }
+    expect(state.recentSearches.length, AppState.searchHistoryLimit);
+    expect(state.recentSearches.first, '关键词10');
+    expect(state.recentSearches.contains('Flutter'), isFalse);
+    final next = AppState(state.prefs);
+    expect(next.recentSearches, state.recentSearches);
+    next.dispose();
+    await state.clearSearchHistory();
+    expect(state.recentSearches, isEmpty);
+    final cleared = AppState(state.prefs);
+    expect(cleared.recentSearches, isEmpty);
+    cleared.dispose();
+  });
+  test('最近搜索按作用域隔离，损坏数据不阻塞启动', () async {
+    await state.prefs.setString(
+      'live-alice-searches',
+      jsonEncode(['别人的关键词']),
+    );
+    await state.prefs.setString('demo-searches', '{broken');
+    var next = AppState(state.prefs);
+    expect(next.recentSearches, isEmpty);
+    await next.recordSearch('Flutter');
+    next.dispose();
+    next = AppState(state.prefs);
+    expect(next.recentSearches, ['Flutter']);
+    expect(next.prefs.getString('live-alice-searches'), isNotNull);
+    next.dispose();
+  });
 }

@@ -27,7 +27,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
-  if (!window.Create(L"Shuiyuan Flow", origin, size)) {
+  // Window title uses universal character names for "源流 · Shuiyuan Flow"
+  // so it does not depend on the compiler's source/execution charset
+  // (the runner is built without /utf-8).
+  if (!window.Create(L"\u6e90\u6d41 \u00b7 Shuiyuan Flow", origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

@@ -47,7 +47,10 @@ void main() {
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
     expect(find.text('Android verification'), findsOneWidget);
-    await tester.tap(find.text('设置'));
+    await tester.tap(find.text('我的'));
+    await tester.pumpAndSettle();
+    expect(find.text('@离线体验'), findsOneWidget);
+    await tester.tap(find.text('应用设置'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('深色'));
     await tester.pumpAndSettle();

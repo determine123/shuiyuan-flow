@@ -64,7 +64,7 @@ flutter run --dart-define=COMMUNITY_ACCESS_ENABLED=true
 flutter build apk --release --target-platform android-arm64 --dart-define=COMMUNITY_ACCESS_ENABLED=true
 ```
 
-在设置页填入 Discourse User API Key 与 Client ID（RSA 授权或手动回填），密钥仅存系统安全存储。协议细节（`/site.json`、分类 slug、`post_ids[i]` ≤100、20 次/60 秒额度、429 提示）见 [MVP 规划](MVP_PLAN.md) 与 [真实社区接入准备](ANDROID_LIVE_INTEGRATION.md)。许可要求参考 https://shuiyuan.sjtu.edu.cn/tos 。
+在「我的 → 应用设置 → 社区连接」填入 Discourse User API Key 与 Client ID（RSA 授权或手动回填），密钥仅存系统安全存储。协议细节（`/site.json`、分类 slug、`post_ids[]` 重复键每批 ≤100、20 次/60 秒额度、429 退避、密钥撤销）见 [MVP 规划](MVP_PLAN.md)、[Dela 协议对齐](DELA_PROTOCOL_ALIGNMENT.md) 与 [真实社区接入准备](ANDROID_LIVE_INTEGRATION.md)。许可要求参考 https://shuiyuan.sjtu.edu.cn/tos 。
 
 ## 常见注意点
 

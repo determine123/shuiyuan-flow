@@ -1,5 +1,6 @@
 import {
   ApiError,
+  applyContentScale,
   applyTheme,
   avatarUrl,
   bindAuth,
@@ -9,6 +10,7 @@ import {
   loadPosts,
   loadServerConfig,
   mediaUrl,
+  revokeCredential,
   serverConfigSnapshot,
   sanitizeCooked,
   setLiked,
@@ -113,18 +115,22 @@ const ui = {
   error: null,
   errorStale: false,
   structure: { categories: [], tags: [], customEmoji: [] },
+  structureReady: false,
   reader: null,
   searchTimer: null,
 };
 
 const els = {
   main: document.getElementById('mainScroll'),
+  page: document.getElementById('pageHost'),
   topbar: document.getElementById('topbar'),
   tabbar: document.getElementById('tabbar'),
   sideNav: document.getElementById('sideNav'),
   contextRail: document.getElementById('contextRail'),
   reader: document.getElementById('reader'),
   modal: document.getElementById('modalLayer'),
+  pull: document.getElementById('pullIndicator'),
+  pullText: document.getElementById('pullText'),
 };
 
 function saveScroll(key) {
@@ -221,18 +227,21 @@ function renderRail() {
   `;
 }
 
-function feedToolsHtml() {
-  const chips = [
+function chipsHtml() {
+  return [
     `<button class="chip ${ui.categoryId === null && ui.feed.kind === 'latest' ? 'active' : ''}" data-action="select-category" data-id="">全部话题</button>`,
     `<button class="chip ${ui.feed.kind === 'featured' ? 'active' : ''}" data-action="select-featured">精品</button>`,
     ...ui.structure.categories.map((c) => `<button class="chip ${ui.categoryId === c.id ? 'active' : ''}" data-action="select-category" data-id="${c.id}"><i class="dot" style="background:#${esc(c.color)}"></i>${esc(c.name)}</button>`),
-  ];
+  ].join('');
+}
+
+function feedToolsHtml() {
   return `<div class="feed-tools">
     <div class="search-box">${icon('search')}
-      <input id="searchInput" type="search" placeholder="搜索话题、标签与答案" value="${esc(ui.query)}" autocomplete="off" enterkeyhint="search">
-      ${ui.query ? `<button class="search-clear" data-action="clear-search" aria-label="清空搜索">${icon('close')}</button>` : ''}
+      <input id="searchInput" type="search" placeholder="搜索话题、标签与答案" value="${esc(ui.query)}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="搜索话题">
+      <button class="search-clear" data-action="clear-search" aria-label="清空搜索" ${ui.query ? '' : 'hidden'}>${icon('close')}</button>
     </div>
-    <div class="chip-row">${chips.join('')}</div>
+    <div class="chip-row">${chipsHtml()}</div>
   </div>`;
 }
 
@@ -244,7 +253,7 @@ async function loadFeed({ more = false, silent = false } = {}) {
   ui.errorStale = false;
   if (more) ui.loadingMore = true;
   else ui.loading = true;
-  if (!silent) renderMain();
+  if (!silent) renderFeedList();
   try {
     const result = await listTopics({
       feed: ui.feed,
@@ -271,14 +280,20 @@ async function loadFeed({ more = false, silent = false } = {}) {
     if (token === ui.generation) {
       ui.loading = false;
       ui.loadingMore = false;
-      renderMain();
+      renderFeedList();
     }
   }
 }
 
-function feedBodyHtml() {
-  if (ui.loading && ui.topics.length === 0) {
-    return `<div class="loading-row"><span class="spinner"></span>正在加载话题…</div>`;
+/** 只刷新列表区域：搜索框与分类标签保持不动，输入时不会丢焦点、不会收起手机键盘。 */
+function renderFeedList() {
+  const host = document.getElementById('feedBody');
+  if (host) host.innerHTML = feedListHtml();
+}
+
+function feedListHtml() {
+  if (ui.topics.length === 0 && !ui.error && (ui.loading || !ui.structureReady)) {
+    return `<div class="loading-row"><span class="spinner"></span>${ui.structureReady ? '正在加载话题…' : '正在准备…'}</div>`;
   }
   const hero = !store.isLive && !ui.query && ui.categoryId === null && ui.feed.kind === 'latest'
     ? `<div class="hero">
@@ -298,7 +313,35 @@ function feedBodyHtml() {
   const more = ui.moreUrl && ui.topics.length > 0
     ? `<button class="load-more" data-action="load-more">${ui.loadingMore ? '<span class="spinner"></span>正在加载…' : '加载更多话题'}</button>`
     : '';
-  return `${feedToolsHtml()}${hero}${error}${list}${empty}${more}`;
+  return `${hero}${error}${list}${empty}${more}`;
+}
+
+function feedBodyHtml() {
+  return `${feedToolsHtml()}<div id="feedBody">${feedListHtml()}</div>`;
+}
+
+/** 同步搜索框、清空按钮与分类标签的选中态（不重建输入框本身）。 */
+function syncFeedTools() {
+  const input = document.getElementById('searchInput');
+  if (input) {
+    if (input.value !== ui.query) input.value = ui.query;
+    const clear = document.querySelector('.search-clear');
+    if (clear) clear.hidden = !ui.query;
+  }
+  const chips = document.querySelector('.chip-row');
+  if (chips) chips.innerHTML = chipsHtml();
+}
+
+/** 从任意入口切换/重置 Feed 条件：必要时先切回发现页，再同步工具条。 */
+function applyFeedChange({ top = true } = {}) {
+  if (ui.tab !== 'feed') {
+    saveScroll(ui.tab);
+    ui.tab = 'feed';
+    renderMain();
+  } else {
+    syncFeedTools();
+  }
+  if (top) els.main.scrollTop = 0;
 }
 
 function bookmarksHtml() {
@@ -342,6 +385,12 @@ function settingsHtml() {
             `<button class="${store.data.theme === k ? 'active' : ''}" data-action="set-theme" data-theme="${k}">${label}</button>`).join('')}
         </div>
       </div>
+      <div class="setting-row"><div class="grow"><b>内容字号</b><small>只调整帖子正文，标准 / 大 / 特大</small></div>
+        <div class="segmented">
+          ${[['standard', '标准'], ['large', '大'], ['xlarge', '特大']].map(([k, label]) =>
+            `<button class="${store.data.contentScale === k ? 'active' : ''}" data-action="set-content-scale" data-scale="${k}">${label}</button>`).join('')}
+        </div>
+      </div>
       <div class="setting-row"><div class="grow"><b>阅读位置</b><small>切换标签或返回时自动保留</small></div>${icon('check')}</div>
       <div class="setting-row"><div class="grow"><b>草稿与收藏</b><small>保存在当前设备，不上传</small></div>${icon('check')}</div>
     </div>
@@ -360,7 +409,7 @@ function settingsHtml() {
 
 function renderMain(preserveScroll = false) {
   const scroll = preserveScroll ? els.main.scrollTop : null;
-  els.main.innerHTML = `<div class="page">${
+  els.page.innerHTML = `<div class="page">${
     ui.tab === 'feed' ? feedBodyHtml()
       : ui.tab === 'bookmarks' ? bookmarksHtml()
       : ui.tab === 'drafts' ? draftsHtml()
@@ -374,22 +423,41 @@ function renderMain(preserveScroll = false) {
 function bindSearchInput() {
   const input = document.getElementById('searchInput');
   if (!input) return;
-  input.addEventListener('input', () => {
+  let composing = false;
+  const applySearch = (immediate = false) => {
     clearTimeout(ui.searchTimer);
-    ui.searchTimer = setTimeout(() => {
-      ui.query = input.value.trim();
+    const run = () => {
+      const nextQuery = input.value.trim();
+      ui.query = nextQuery;
       ui.categoryId = null;
       ui.feed = ui.query ? { kind: 'search', query: ui.query } : { kind: 'latest' };
+      syncFeedTools();
       loadFeed();
-    }, 320);
+    };
+    if (immediate) run();
+    else ui.searchTimer = setTimeout(run, 320);
+  };
+  // 中文/日文输入法组合输入期间不触发搜索，等上屏后再请求
+  input.addEventListener('compositionstart', () => { composing = true; });
+  input.addEventListener('compositionend', () => {
+    composing = false;
+    applySearch();
+  });
+  input.addEventListener('input', () => {
+    const clear = document.querySelector('.search-clear');
+    if (clear) clear.hidden = !input.value;
+    if (composing) return;
+    if (!input.value.trim()) {
+      applySearch(true);
+      return;
+    }
+    applySearch();
   });
   input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') {
+    if (event.key === 'Enter' && !event.isComposing) {
       event.preventDefault();
-      clearTimeout(ui.searchTimer);
-      ui.query = input.value.trim();
-      ui.feed = ui.query ? { kind: 'search', query: ui.query } : { kind: 'latest' };
-      loadFeed();
+      input.blur();
+      applySearch(true);
     }
   });
 }
@@ -398,10 +466,12 @@ async function initStructure() {
   try {
     ui.structure = await siteStructure();
     renderRail();
-    if (ui.tab === 'feed') renderMain(true);
   } catch (error) {
     toast(error.message || '站点分类加载失败');
+  } finally {
+    ui.structureReady = true;
   }
+  if (ui.tab === 'feed') syncFeedTools();
 }
 
 function switchTab(tab) {
@@ -510,7 +580,7 @@ function highlightCurrentFloor() {
   if (!elements.length) return;
   const top = scroller.getBoundingClientRect().top;
   const atEnd = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
-  const current = atEnd ? elements.at(-1) : elements.find((el) => el.getBoundingClientRect().bottom > top + 2);
+  const current = atEnd ? elements[elements.length - 1] : elements.find((el) => el.getBoundingClientRect().bottom > top + 2);
   const floor = current ? Number(current.dataset.postNumber) : null;
   const capsule = els.reader.querySelector('.floor-capsule');
   if (capsule && floor) {
@@ -519,14 +589,29 @@ function highlightCurrentFloor() {
   }
 }
 
+/* 历史记录：让手机返回键 / 浏览器后退先关闭弹层与阅读器，而不是直接退出应用 */
+let readerHistoryBase = null;
+
+/** 记录打开浮层前的历史状态，并剥掉浮层标记，避免残留的 reader/modal 状态被当作基态反复写回。 */
+function baseHistoryState() {
+  const { sy: _sy, topicId: _topicId, ...rest } = history.state || {};
+  return rest;
+}
+
 async function openTopic(topicId, postNumber = null) {
   saveScroll();
-  ui.reader = { topicId: Number(topicId), thread: null, error: null };
+  const id = Number(topicId);
+  if (!ui.reader) {
+    readerHistoryBase = baseHistoryState();
+    history.pushState({ ...readerHistoryBase, sy: 'reader', topicId: id }, '');
+  } else {
+    history.replaceState({ ...(history.state || {}), sy: 'reader', topicId: id }, '');
+  }
+  ui.reader = { topicId: id, thread: null, error: null };
   renderReader();
-  document.body.style.overflow = 'hidden';
   try {
     const thread = await getThread(topicId, postNumber);
-    if (!ui.reader || ui.reader.topicId !== Number(topicId)) return;
+    if (!ui.reader || ui.reader.topicId !== id) return;
     ui.reader.thread = thread;
     store.data.readMarks[topicId] = Date.now();
     store.save();
@@ -548,11 +633,21 @@ async function openTopic(topicId, postNumber = null) {
   }
 }
 
-function closeReader() {
+/** 只关闭界面，不操作历史记录（返回键触发时由浏览器自己回退）。 */
+function closeReaderNow() {
   saveScroll();
   ui.reader = null;
   renderReader();
   restoreScroll(ui.tab);
+}
+
+function closeReader() {
+  if (!ui.reader) return;
+  const wasReaderState = history.state?.sy === 'reader';
+  const base = readerHistoryBase || {};
+  closeReaderNow();
+  readerHistoryBase = null;
+  if (wasReaderState) history.replaceState(base, '');
 }
 
 async function loadMoreFloors(direction) {
@@ -563,7 +658,7 @@ async function loadMoreFloors(direction) {
   const ids = stream.map(Number);
   const loadedIds = new Set(posts.map((p) => p.id));
   const firstIndex = ids.indexOf(posts[0]?.id);
-  const lastIndex = ids.indexOf(posts.at(-1)?.id);
+  const lastIndex = ids.indexOf(posts[posts.length - 1]?.id);
   const slice = direction === 'before'
     ? ids.slice(Math.max(0, firstIndex - 20), firstIndex)
     : ids.slice(lastIndex + 1, lastIndex + 21);
@@ -589,19 +684,49 @@ async function loadMoreFloors(direction) {
   }
 }
 
-/* ---------------- 弹层 ---------------- */
+/* ---------------- 弹层（与浏览器历史栈联动，返回键先关弹层） ---------------- */
+
+let modalHistoryBase = null;
 
 function openModal(html) {
+  if (history.state?.sy !== 'modal') {
+    modalHistoryBase = baseHistoryState();
+    history.pushState({ ...modalHistoryBase, sy: 'modal' }, '');
+  }
   els.modal.innerHTML = `<div class="modal" role="dialog" aria-modal="true">${html}</div>`;
   els.modal.hidden = false;
   els.modal.onclick = (event) => {
     if (event.target === els.modal) closeModal();
   };
 }
-function closeModal() {
+
+/** 只关闭界面，不操作历史记录（返回键触发时由浏览器自己回退）。 */
+function closeModalNow() {
   els.modal.hidden = true;
   els.modal.innerHTML = '';
+  els.modal.onclick = null;
 }
+
+function closeModal() {
+  if (els.modal.hidden) return;
+  const wasModalState = history.state?.sy === 'modal';
+  const base = modalHistoryBase || {};
+  closeModalNow();
+  modalHistoryBase = null;
+  if (wasModalState) history.replaceState(base, '');
+}
+
+window.addEventListener('popstate', (event) => {
+  const state = event.state || {};
+  if (state.sy !== 'modal' && !els.modal.hidden) {
+    closeModalNow();
+    modalHistoryBase = null;
+  }
+  if (state.sy !== 'reader' && ui.reader) {
+    readerHistoryBase = null;
+    closeReaderNow();
+  }
+});
 
 function showConfirm(title, message, onConfirm, confirmLabel = '确认') {
   openModal(`<div class="modal-head"><h2>${esc(title)}</h2><button class="icon-btn" data-action="close-modal">${icon('close')}</button></div>
@@ -614,9 +739,27 @@ function showConfirm(title, message, onConfirm, confirmLabel = '确认') {
   };
 }
 
-function openLightbox(url, alt = '') {
-  openModal(`<div class="modal-head"><h2 style="font-size:14px">${esc(alt || '查看图片')}</h2><button class="icon-btn" data-action="close-modal">${icon('close')}</button></div>
-    <img class="lightbox-img" src="${esc(url)}" alt="${esc(alt)}">`);
+/** 同帖多图灯箱：记录当前图片列表与下标，上一张 / 下一张复用同一个弹层。 */
+let lightboxState = null;
+
+function openLightboxGallery(items, index = 0) {
+  if (!items.length) return;
+  lightboxState = { items, index: Math.min(Math.max(index, 0), items.length - 1) };
+  renderLightbox();
+}
+
+function renderLightbox() {
+  if (!lightboxState) return;
+  const { items, index } = lightboxState;
+  const item = items[index];
+  const multi = items.length > 1;
+  openModal(`<div class="modal-head"><h2 style="font-size:14px">${esc(item.alt || '查看图片')}</h2><button class="icon-btn" data-action="close-modal">${icon('close')}</button></div>
+    <div class="lightbox-stage"><img class="lightbox-img" src="${esc(item.url)}" alt="${esc(item.alt)}"></div>
+    ${multi ? `<div class="lightbox-nav">
+      <button class="btn ghost sm" data-action="lightbox-prev">上一张</button>
+      <span class="lightbox-count">${index + 1} / ${items.length}</span>
+      <button class="btn ghost sm" data-action="lightbox-next">下一张</button>
+    </div>` : ''}`);
 }
 
 function openAuthModal() {
@@ -791,37 +934,46 @@ document.getElementById('app').addEventListener('click', async (event) => {
       applyTheme();
       renderMain(true);
       break;
+    case 'set-content-scale':
+      store.data.contentScale = target.dataset.scale;
+      store.save();
+      applyContentScale();
+      renderMain(true);
+      toast(`内容字号：${{ standard: '标准', large: '大', xlarge: '特大' }[store.data.contentScale]}`);
+      break;
     case 'select-category':
       ui.categoryId = id ? Number(id) : null;
       ui.query = '';
       ui.feed = ui.categoryId ? { kind: 'category', categoryId: ui.categoryId } : { kind: 'latest' };
-      saveScroll('feed');
+      applyFeedChange();
       loadFeed();
-      els.main.scrollTop = 0;
       break;
     case 'select-featured':
       ui.categoryId = null;
       ui.query = '';
       ui.feed = { kind: 'featured' };
+      applyFeedChange();
       loadFeed();
-      els.main.scrollTop = 0;
       break;
     case 'select-tag':
       ui.categoryId = null;
       ui.query = '';
       ui.feed = { kind: 'tag', tag: target.dataset.tag };
-      switchTab('feed');
+      applyFeedChange();
       loadFeed();
       break;
     case 'clear-search':
       ui.query = '';
+      ui.categoryId = null;
       ui.feed = { kind: 'latest' };
+      applyFeedChange();
       loadFeed();
       break;
     case 'reset-feed':
       ui.query = '';
       ui.categoryId = null;
       ui.feed = { kind: 'latest' };
+      applyFeedChange();
       loadFeed();
       break;
     case 'retry':
@@ -861,6 +1013,16 @@ document.getElementById('app').addEventListener('click', async (event) => {
     case 'close-reader':
       closeReader();
       break;
+    case 'lightbox-prev':
+    case 'lightbox-next': {
+      if (!lightboxState) break;
+      const total = lightboxState.items.length;
+      if (total < 2) break;
+      const step = action === 'lightbox-next' ? 1 : -1;
+      lightboxState.index = (lightboxState.index + step + total) % total;
+      renderLightbox();
+      break;
+    }
     case 'close-modal':
       closeModal();
       break;
@@ -994,7 +1156,17 @@ document.getElementById('app').addEventListener('click', async (event) => {
       break;
     }
     case 'disconnect':
-      showConfirm('断开水源连接', '将清除本机保存的授权密钥，并回到离线演示模式。', async () => {
+      showConfirm('断开水源连接', '将向水源撤销本机保存的授权密钥（POST /user-api-key/revoke）并清除本地凭据，然后回到离线演示模式。撤销失败时会保留本机凭据，方便稍后重试。', async () => {
+        const cred = store.data.credential;
+        if (cred?.key && cred?.clientId) {
+          try {
+            await revokeCredential(cred.key, cred.clientId);
+          } catch (error) {
+            // 撤销失败：保留本机凭据，允许稍后再次尝试，避免留下无法撤销的休眠密钥。
+            toast(error.message || '撤销授权失败，本机凭据已保留，请稍后重试');
+            return;
+          }
+        }
         store.data.credential = null;
         store.save();
         ui.topics = [];
@@ -1004,8 +1176,8 @@ document.getElementById('app').addEventListener('click', async (event) => {
         renderMain();
         await initStructure();
         loadFeed();
-        toast('已断开，回到离线体验');
-      }, '断开');
+        toast('已撤销授权并断开，回到离线体验');
+      }, '撤销并断开');
       break;
     default:
       break;
@@ -1034,7 +1206,15 @@ els.reader.addEventListener('click', (event) => {
   const zoom = event.target.closest('[data-zoom]');
   if (zoom && !event.target.closest('[data-action]')) {
     event.preventDefault();
-    openLightbox(zoom.dataset.zoom, zoom.querySelector('img')?.alt || '');
+    const post = zoom.closest('.post-card') || els.reader;
+    const nodes = Array.from(post.querySelectorAll('[data-zoom]'));
+    const items = nodes.map((el) => ({
+      url: el.dataset.zoom,
+      alt: el.querySelector('img')?.alt || '',
+    }));
+    const clicked = { url: zoom.dataset.zoom, alt: zoom.querySelector('img')?.alt || '' };
+    if (!items.length) items.push(clicked);
+    openLightboxGallery(items, Math.max(0, items.findIndex((it) => it.url === clicked.url)));
     return;
   }
   const link = event.target.closest('a[href]');
@@ -1059,24 +1239,70 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
-// 主列表滚动到底部自动加载 + 轻量下拉刷新
+// 主列表滚动到底部自动加载 + 下拉刷新（带可见指示器，替代浏览器原生刷新）
+const PULL_THRESHOLD = 60;
 let touchStartY = 0;
 let pullDistance = 0;
+let refreshing = false;
+
+function setPull({ visible, label, ready = false, spinning = false } = {}) {
+  if (!els.pull) return;
+  els.pull.classList.toggle('visible', visible);
+  els.pull.classList.toggle('ready', ready);
+  els.pull.classList.toggle('spinning', spinning);
+  if (label && els.pullText) els.pullText.textContent = label;
+}
+
+function resetPull() {
+  pullDistance = 0;
+  if (!refreshing) setPull({ visible: false, label: '下拉刷新' });
+}
+
+async function refreshFeed() {
+  if (refreshing || ui.loading) return;
+  refreshing = true;
+  setPull({ visible: true, label: '正在刷新…', spinning: true });
+  try {
+    await loadFeed();
+    if (!ui.error) toast('已刷新');
+  } finally {
+    refreshing = false;
+    resetPull();
+  }
+}
+
 els.main.addEventListener('touchstart', (event) => {
+  if (event.touches.length !== 1) return;
   touchStartY = event.touches[0].clientY;
   pullDistance = 0;
 }, { passive: true });
 els.main.addEventListener('touchmove', (event) => {
-  if (ui.tab !== 'feed' || els.main.scrollTop > 0) return;
+  if (event.touches.length !== 1 || refreshing) return;
+  if (ui.tab !== 'feed' || els.main.scrollTop > 0 || !els.modal.hidden) {
+    if (pullDistance > 0) resetPull();
+    return;
+  }
   const delta = event.touches[0].clientY - touchStartY;
-  if (delta > 0) pullDistance = delta;
+  if (delta <= 0) {
+    if (pullDistance > 0) resetPull();
+    return;
+  }
+  // 阻尼：手指移动距离的 0.55 倍，最多 88px
+  pullDistance = Math.min(delta * 0.55, 88);
+  if (pullDistance > 6) {
+    const ready = pullDistance >= PULL_THRESHOLD;
+    setPull({ visible: true, label: ready ? '松开刷新' : '下拉刷新', ready });
+  }
 }, { passive: true });
 els.main.addEventListener('touchend', () => {
-  if (ui.tab === 'feed' && pullDistance > 72 && !ui.loading) {
-    toast('正在刷新…');
-    loadFeed();
-  }
+  const shouldRefresh = pullDistance >= PULL_THRESHOLD && ui.tab === 'feed' && els.main.scrollTop <= 0 && !refreshing && !ui.loading;
   pullDistance = 0;
+  if (shouldRefresh) refreshFeed();
+  else if (!refreshing) setPull({ visible: false, label: '下拉刷新' });
+});
+els.main.addEventListener('touchcancel', () => {
+  pullDistance = 0;
+  if (!refreshing) setPull({ visible: false, label: '下拉刷新' });
 });
 els.main.addEventListener('scroll', () => {
   if (ui.tab !== 'feed' || !ui.moreUrl || ui.loading || ui.loadingMore) return;
@@ -1084,15 +1310,46 @@ els.main.addEventListener('scroll', () => {
   if (remaining < 260) loadFeed({ more: true });
 }, { passive: true });
 
+// 让应用壳跟随 visualViewport：软键盘弹出或地址栏伸缩时，底栏/输入框/弹层始终可见
+function syncViewport() {
+  const vv = window.visualViewport;
+  const root = document.documentElement;
+  if (!vv) {
+    root.style.setProperty('--app-height', `${Math.round(window.innerHeight)}px`);
+    root.style.setProperty('--app-top', '0px');
+    return;
+  }
+  if (vv.scale && vv.scale > 1.01) return; // 双指缩放时不重排
+  root.style.setProperty('--app-height', `${Math.round(vv.height)}px`);
+  root.style.setProperty('--app-top', `${Math.round(vv.offsetTop)}px`);
+}
+window.addEventListener('resize', syncViewport);
+window.addEventListener('orientationchange', () => setTimeout(syncViewport, 120));
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncViewport);
+  window.visualViewport.addEventListener('scroll', syncViewport);
+}
+syncViewport();
+
+// 切到后台或关闭页面前保存当前滚动位置
+window.addEventListener('pagehide', () => saveScroll());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') saveScroll();
+});
+
 // 离线 PWA 壳缓存
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 
 applyTheme();
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-  if (store.data.theme === 'system') applyTheme();
-});
+applyContentScale();
+const colorSchemeQuery = matchMedia('(prefers-color-scheme: dark)');
+if (colorSchemeQuery.addEventListener) {
+  colorSchemeQuery.addEventListener('change', () => {
+    if (store.data.theme === 'system') applyTheme();
+  });
+}
 renderMain();
 loadServerConfig().then(() => { if (ui.tab === 'settings') renderMain(true); });
 initStructure().then(() => loadFeed());

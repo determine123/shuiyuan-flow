@@ -7,6 +7,7 @@ const SHUIYUAN_HOST = 'shuiyuan.sjtu.edu.cn';
 export const store = {
   data: {
     theme: 'system',
+    contentScale: 'standard', // standard | large | xlarge
     credential: null, // { key, clientId, username, boundAt }
     bookmarks: [],
     drafts: [],
@@ -24,6 +25,7 @@ export const store = {
     if (!Array.isArray(this.data.drafts)) this.data.drafts = [];
     if (!this.data.readMarks || typeof this.data.readMarks !== 'object') this.data.readMarks = {};
     if (!this.data.scroll || typeof this.data.scroll !== 'object') this.data.scroll = {};
+    if (!['standard', 'large', 'xlarge'].includes(this.data.contentScale)) this.data.contentScale = 'standard';
     return this.data;
   },
   save() {
@@ -50,6 +52,14 @@ export function applyTheme() {
   if (meta) meta.content = dark ? '#0e1719' : '#087f83';
 }
 
+/** 帖子正文字号倍率：标准 100% / 大 115% / 特大 130%，只作用于阅读器正文。 */
+export const CONTENT_SCALES = { standard: 1, large: 1.15, xlarge: 1.3 };
+
+export function applyContentScale() {
+  const scale = CONTENT_SCALES[store.data.contentScale] ?? 1;
+  document.documentElement.style.setProperty('--content-scale', String(scale));
+}
+
 export function toast(message) {
   const el = document.getElementById('toast');
   if (!el) return;
@@ -71,7 +81,7 @@ export class ApiError extends Error {
 /** 启动时发现后端版本、限流与授权能力；失败时退回默认契约，不阻塞离线体验。 */
 let serverConfig = {
   service: 'shuiyuan-flow-mobile',
-  version: '1.1.0',
+  version: '1.3.0',
   communityOrigin: SHUIYUAN_ORIGIN,
   featuredTag: '精品',
   authEnabled: true,
@@ -83,9 +93,19 @@ export function serverConfigSnapshot() {
   return { ...serverConfig };
 }
 
+/** 兼容旧版 iOS Safari / 旧 Android WebView：没有 AbortSignal.timeout 时退回 AbortController。 */
+function timeoutSignal(ms) {
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    return AbortSignal.timeout(ms);
+  }
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), ms);
+  return controller.signal;
+}
+
 export async function loadServerConfig() {
   try {
-    const res = await fetch('/api/v1/config', { signal: AbortSignal.timeout(6000) });
+    const res = await fetch('/api/v1/config', { signal: timeoutSignal(6000) });
     if (res.ok) {
       const data = await res.json();
       if (data && typeof data === 'object') serverConfig = { ...serverConfig, ...data };
@@ -99,7 +119,7 @@ export async function loadServerConfig() {
 async function fetchJson(url, options = {}) {
   let response;
   try {
-    response = await fetch(url, { ...options, signal: AbortSignal.timeout(18000) });
+    response = await fetch(url, { ...options, signal: timeoutSignal(18000) });
   } catch {
     throw new ApiError('无法连接服务，请检查网络后重试。', 'NETWORK_ERROR');
   }
@@ -258,7 +278,7 @@ export async function siteStructure() {
 export async function verifyCredential(key, clientId) {
   const res = await fetch('/api/discourse/session/current.json', {
     headers: { 'X-Shuiyuan-Key': key, 'X-Shuiyuan-Client-Id': clientId },
-    signal: AbortSignal.timeout(15000),
+    signal: timeoutSignal(15000),
   });
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(data?.errors?.join('；') || `密钥验证失败（HTTP ${res.status}）`);
@@ -277,6 +297,32 @@ export async function bindAuth(cipher) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ cipher }),
   });
+}
+
+/**
+ * 撤销 User API Key（POST /user-api-key/revoke，经同源代理转发）。
+ * 403 / 404 视为密钥已失效，可安全清除本地凭据；网络错误、429 等其它失败抛出，
+ * 由调用方保留本机凭据供稍后重试，避免留下无法撤销的休眠密钥。
+ */
+export async function revokeCredential(key, clientId) {
+  let res;
+  try {
+    res = await fetch('/api/discourse/user-api-key/revoke', {
+      method: 'POST',
+      headers: { 'X-Shuiyuan-Key': key, 'X-Shuiyuan-Client-Id': clientId },
+      signal: timeoutSignal(15000),
+    });
+  } catch {
+    throw new ApiError('无法连接服务，请检查网络后重试；本机凭据已保留。', 'NETWORK_ERROR');
+  }
+  if (res.ok || res.status === 403 || res.status === 404) return;
+  const data = await res.json().catch(() => null);
+  const retryAfter = data?.retryAfter ?? (Number(res.headers.get('Retry-After')) || null);
+  throw new ApiError(
+    data?.error || `撤销授权失败（HTTP ${res.status}），本机凭据已保留，请稍后重试。`,
+    data?.code || 'REVOKE_FAILED',
+    retryAfter,
+  );
 }
 
 const FEATURED_TAG = serverConfigSnapshot().featuredTag || '精品';
@@ -327,7 +373,8 @@ export async function getThread(topicId, postNumber = null) {
   if (!store.isLive) {
     const thread = DEMO_THREADS[Number(topicId)];
     if (!thread) throw new ApiError('没有找到该话题。');
-    return structuredClone(thread);
+    // 深拷贝演示数据；不用 structuredClone，兼容旧版移动浏览器
+    return JSON.parse(JSON.stringify(thread));
   }
   const path = postNumber ? `/t/${topicId}/${postNumber}.json` : `/t/${topicId}.json`;
   const raw = await discourse(path);

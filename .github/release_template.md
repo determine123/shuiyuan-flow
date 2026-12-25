@@ -16,9 +16,9 @@
 
 ### 本版本包含
 
-- Flutter 客户端：自适应导航、话题流 / 分类 / 搜索 / 楼层阅读、收藏与草稿、深浅色主题。
-- User API Key 授权（RSA-2048 + nonce + PKCS#1），凭据存系统安全存储；`/api/v1/config` 能力发现与统一错误包。
-- Web 同源代理 v1.1.0：白名单转发、图片代理、20 次/60 秒限流、凭据隔离缓存与陈旧值回退。
+- Flutter 客户端：自适应导航、话题流 / 分类 / 标签 / 搜索 / 楼层阅读与跳楼、全屏图片灯箱、内容字号三档、收藏与草稿、「我的」个人中心、深浅色主题。
+- User API Key 授权（RSA-2048 + nonce + PKCS#1），凭据存系统安全存储，断开时先撤销密钥；`/api/v1/config` 能力发现与统一错误包。
+- Web 同源代理与 PWA 客户端 v1.3.0：白名单转发、并发授权握手、图片代理、20 次/60 秒限流与 `X-RateLimit-*` / 429 `Retry-After` 响应头、凭据隔离缓存与陈旧值回退、静态资源与 JSON 压缩、内容字号、多图灯箱与断开撤销。
 - Android 原生启动屏、Edge-to-edge 系统栏、预测式返回与安全区适配。
 
 完整变更见 [CHANGELOG.md](https://github.com/determine123/shuiyuan-flow/blob/main/CHANGELOG.md)，契约见 [MVP 规划](https://github.com/determine123/shuiyuan-flow/blob/main/docs/MVP_PLAN.md)。
