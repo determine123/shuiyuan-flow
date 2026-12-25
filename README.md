@@ -4,7 +4,7 @@
 
 **上海交通大学水源社区的非官方多端客户端**：Android 已发布 arm64 安装包，iOS / Windows / macOS / Linux 工程同仓；手机与桌面共用同一套自适应界面，默认离线演示模式（内容均为虚构）。「流畅、优雅」是项目的设计目标，性能结论以实际设备和测试记录为准。
 
-[项目官网](https://determine123.github.io/shuiyuan-flow/) · [下载安装](#下载安装) · [核心体验](#核心体验) · [隐私与安装包校验](#隐私与安装包校验) · [参与贡献](#参与贡献与反馈) · [更新日志](CHANGELOG.md) · [项目介绍文章](https://determine123.github.io/note/writing/2026-11-07-shuiyuan-flow/) · [反馈问题](https://github.com/determine123/shuiyuan-flow/issues)
+[项目官网](https://determine123.github.io/shuiyuan-flow/) · [下载安装](#下载安装) · [核心体验](#核心体验) · [隐私与安装包校验](#隐私与安装包校验) · [参与贡献](#参与贡献与反馈) · [更新日志](CHANGELOG.md) · [反馈问题](https://github.com/determine123/shuiyuan-flow/issues)
 
 > [!IMPORTANT]
 > 源流与水源社区官方及上海交通大学无直接关联，不是水源官方客户端。默认运行**离线体验模式**，数据均为虚构，不访问真实论坛；真实社区接入需站方书面许可、站方 User API 配置与用户授权，尚未完成真实站点联调。当前 Android 安装包为 **debug 签名**，仅可侧载，不是商店正式签名。

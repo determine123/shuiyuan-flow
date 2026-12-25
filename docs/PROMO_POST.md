@@ -103,7 +103,7 @@
 - GitHub 仓库：https://github.com/determine123/shuiyuan-flow
 - 下载：https://github.com/determine123/shuiyuan-flow/releases
   - 选择最新版本 `v0.3.1`，附件 `shuiyuan-flow-v0.3.1-arm64.apk`（arm64-v8a，21,103,386 字节 / 约 20.1 MiB，SHA-256 `e6ed3557947bd8ac44f86a5d050e418e910c1faffde50c05acecfa6d53eac1cd`）；允许「安装未知来源应用」后侧载安装，首次打开为离线演示模式。
-- 项目介绍文章：https://determine123.github.io/note/writing/2026-11-07-shuiyuan-flow/
+- 项目官网：https://determine123.github.io/shuiyuan-flow/
 - 问题反馈：https://github.com/determine123/shuiyuan-flow/issues（请勿在 Issue 里粘贴凭据、Cookie 或真实社区帖子）
 - 开源许可：GPL-3.0
 
@@ -115,7 +115,7 @@
 
 - GitHub 仓库：https://github.com/determine123/shuiyuan-flow
 - Release 下载：https://github.com/determine123/shuiyuan-flow/releases
-- 项目介绍：https://determine123.github.io/note/writing/2026-11-07-shuiyuan-flow/
+- 项目介绍：https://determine123.github.io/shuiyuan-flow/
 
 （v0.3.1 更新日志附在本帖文末）
 ````

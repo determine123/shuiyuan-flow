@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-preview-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>源流 · Shuiyuan Flow — 上海交通大学水源社区非官方客户端</title>
+  <meta name="description" content="源流 Shuiyuan Flow：面向上海交通大学水源社区的非官方现代化移动与桌面客户端，基于 Flutter 开发，目标覆盖 Android、iOS、Windows、macOS、Linux，让手机阅读与桌面浏览拥有一致、自然的体验。">
+  <meta name="theme-color" content="#f4f6f8">
+  <link rel="canonical" href="https://determine123.github.io/shuiyuan-flow/">
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <meta property="og:title" content="源流 · Shuiyuan Flow — 上海交通大学水源社区非官方客户端">
+  <meta property="og:description" content="面向上海交通大学水源社区的非官方现代化移动与桌面客户端，手机与桌面一致自然。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://determine123.github.io/shuiyuan-flow/">
+  <meta property="og:image" content="https://determine123.github.io/shuiyuan-flow/assets/og-cover.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" as="image" href="assets/shots/desktop-feed-light.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="home">
+  <a class="home-skip" href="#main">跳到主要内容</a>
+
+  <header class="site-nav-bar">
+    <div class="nav-inner">
+      <a class="brand" href="#top" aria-label="源流 Shuiyuan Flow 首页">
+        <img class="brand-mark" src="assets/icon.svg" alt="" width="28" height="28">
+        <span class="brand-word">源流</span>
+        <span class="brand-latin">Shuiyuan Flow</span>
+      </a>
+      <nav class="site-nav" aria-label="主导航">
+        <a href="#screens">界面</a>
+        <a href="#features">功能</a>
+        <a href="#gallery">截图</a>
+        <a href="#download">下载</a>
+        <a href="#faq">常见问题</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="icon-link" href="https://github.com/determine123/shuiyuan-flow" rel="noopener" aria-label="GitHub 仓库" title="GitHub 仓库">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 .6a11.4 11.4 0 0 0-3.6 22.2c.57.1.78-.24.78-.55v-2.1c-3.17.69-3.84-1.35-3.84-1.35-.52-1.32-1.27-1.67-1.27-1.67-1.03-.7.08-.69.08-.69 1.14.08 1.74 1.17 1.74 1.17 1.02 1.74 2.67 1.24 3.32.95.1-.74.4-1.24.72-1.53-2.53-.29-5.2-1.27-5.2-5.63 0-1.24.45-2.26 1.17-3.06-.12-.29-.51-1.45.11-3.02 0 0 .96-.3 3.14 1.17a10.9 10.9 0 0 1 5.72 0c2.18-1.48 3.14-1.17 3.14-1.17.62 1.57.23 2.73.11 3.02.72.8 1.17 1.82 1.17 3.06 0 4.37-2.67 5.34-5.22 5.62.41.36.78 1.06.78 2.14v3.17c0 .31.2.66.79.55A11.4 11.4 0 0 0 12 .6Z"/></svg>
+        </a>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="切换浅色 / 深色主题" title="切换浅色 / 深色主题">
+          <span class="theme-sun" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </span>
+          <span class="theme-moon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+          </span>
+        </button>
+        <a class="btn-primary nav-cta" href="#download">下载</a>
+        <button class="menu-toggle" id="menuToggle" type="button" aria-label="展开导航菜单" aria-expanded="false" aria-controls="mobileNav">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+    <nav class="mobile-nav" id="mobileNav" aria-label="移动端导航" hidden>
+      <a href="#screens">界面</a>
+      <a href="#features">功能</a>
+      <a href="#gallery">截图</a>
+      <a href="#download">下载</a>
+      <a href="#faq">常见问题</a>
+      <a href="https://github.com/determine123/shuiyuan-flow" rel="noopener">GitHub 仓库</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="home-hero" id="top" aria-labelledby="home-title">
+      <div class="hero-wall-viewport" aria-hidden="true">
+        <div class="hero-wall-plane">
+@@WALL@@
+        </div>
+        <div class="hero-wall-scrim"></div>
+      </div>
+
+      <div class="hero-inner">
+        <div class="hero-header">
+          <h1 id="home-title">
+            <img class="hero-avatar" src="assets/icon.svg" alt="" width="84" height="84">
+            <span class="hero-word">源流</span>
+          </h1>
+          <p class="hero-subtitle">上海交通大学水源社区非官方客户端 · 双端一致，专注阅读</p>
+          <div class="hero-actions">
+            <a class="btn-primary" href="#download">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              下载源流
+            </a>
+            <a class="btn-secondary" href="#features">
+              浏览功能
+              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 12h13m0 0-5-5m5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+          </div>
+        </div>
+
+        <div class="hero-stage" id="screens">
+          <div class="device-family-viewport">
+            <ul class="device-family-row" aria-label="各端界面">
+              <li style="flex-grow:1.6">
+                <button type="button" class="device-shot-trigger" data-shot="desktop" aria-label="放大桌面端截图" aria-haspopup="dialog">
+                  <span class="theme-shot"><img class="shot-light" src="assets/shots/desktop-feed-light.png" alt="源流桌面端浅色发现流（虚构演示数据）" width="1440" height="900"><img class="shot-dark" src="assets/shots/desktop-inline-dark.png" alt="源流桌面端深色内嵌阅读（虚构演示数据）" width="1440" height="900"></span>
+                </button>
+              </li>
+              <li style="flex-grow:0.46">
+                <button type="button" class="device-shot-trigger" data-shot="mobileLight" aria-label="放大手机端截图" aria-haspopup="dialog">
+                  <span class="theme-shot"><img class="shot-light" src="assets/shots/mobile-feed-light.png" alt="源流手机端浅色发现页（虚构演示数据）" width="390" height="844"><img class="shot-dark" src="assets/shots/mobile-feed-dark.png" alt="源流手机端深色发现页（虚构演示数据）" width="390" height="844"></span>
+                </button>
+              </li>
+              <li style="flex-grow:0.46">
+                <button type="button" class="device-shot-trigger" data-shot="mobileThread" aria-label="放大话题阅读器截图" aria-haspopup="dialog">
+                  <span class="theme-shot"><img class="shot-light" src="assets/shots/mobile-thread.png" alt="源流手机端话题阅读器（虚构演示数据）" width="390" height="844"><img class="shot-dark" src="assets/shots/mobile-settings.png" alt="源流手机端应用设置（虚构演示数据）" width="400" height="850"></span>
+                </button>
+              </li>
+            </ul>
+          </div>
+          <div class="stage-meta">
+            <div class="stage-theme-switch" role="group" aria-label="切换预览主题">
+              <button type="button" class="stage-theme-btn stage-theme-light" id="previewLight">浅色</button>
+              <button type="button" class="stage-theme-btn stage-theme-dark" id="previewDark">深色</button>
+            </div>
+            <span>截图均为离线演示数据（虚构内容）</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="home-sections-field">
+      <!-- Features -->
+      <section id="features" class="home-wrap home-section" aria-labelledby="features-title">
+        <div class="section-intro">
+          <h2 id="features-title">功能</h2>
+          <a href="https://github.com/determine123/shuiyuan-flow/blob/main/docs/MVP_PLAN.md" class="home-text-link" rel="noopener">
+            功能与规划
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 12h13m0 0-5-5m5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        </div>
+        <div class="home-features">
+          <article class="feature-card matte-card">
+            <span class="feature-icon-raw" aria-hidden="true">🎄</span>
+            <h3>圣诞节日主题</h3>
+            <p>松枝灯串、飘雪、圣诞树与花环等原生静态装饰，酒红、松绿与暖金节日配色；默认开启，可在应用设置关闭回到经典墨绿主题。</p>
+          </article>
+          <article class="feature-card matte-card">
+            <span class="feature-icon-raw" aria-hidden="true">📖</span>
+            <h3>楼层阅读器</h3>
+            <p>HTML 帖子阅读、长话题分批加载、引用残片清理与「查看原楼层」跳楼；正文图片走同源图片代理，点击打开同帖全屏灯箱。</p>
+          </article>
+          <article class="feature-card matte-card">
+            <span class="feature-icon-raw" aria-hidden="true">🖥️</span>
+            <h3>桌面宽屏浏览</h3>
+            <p>宽屏右侧附带站点概览、分类与最近浏览上下文栏；<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd> 搜索、<kbd>1–4</kbd> 切换导航、<kbd>R</kbd> 刷新，<kbd>Esc</kbd> 逐级关闭。</p>
+          </article>
+          <article class="feature-card matte-card">
+            <span class="feature-icon-raw" aria-hidden="true">✍️</span>
+            <h3>本地草稿与写作</h3>
+            <p>草稿本地保存、修改与删除，返回时保护未保存内容；编辑页提供 Markdown 快捷工具栏、字数统计与实时安全子集预览。</p>
+          </article>
+          <article class="feature-card matte-card">
+            <span class="feature-icon-raw" aria-hidden="true">🔎</span>
+            <h3>发现与搜索</h3>
+            <p>话题列表、分类筛选、「精品」与热门标签、搜索防抖与过期响应保护、分页与下拉刷新；空态展示仅存本机的最近搜索。</p>
+          </article>
+          <article class="feature-card matte-card">
+            <span class="feature-icon-raw" aria-hidden="true">🔐</span>
+            <h3>真实接口与隐私</h3>
+            <p>按 Dela 实测协议对齐 /site.json 缓存、post_ids[] 分批与 20 次/60 秒额度及 429 退避；凭据使用系统安全存储，无广告、无分析上报。</p>
+          </article>
+          <article class="feature-card matte-card">
+            <span class="feature-icon-raw" aria-hidden="true">📱</span>
+            <h3>五端自适应</h3>
+            <p>手机底部导航与桌面侧边导航随窗口宽度切换；深浅色跟随系统，内容字号三档即时生效，iOS 返回图标与交互已平台化。</p>
+          </article>
+          <article class="feature-card matte-card">
+            <span class="feature-icon-raw" aria-hidden="true">🌐</span>
+            <h3>手机浏览器体验</h3>
+            <p>Web / PWA 过渡通道：无需安装 APK，手机浏览器打开即可阅读并可添加到主屏幕；同源代理支持限流、缓存隔离与真实密钥撤销。</p>
+          </article>
+        </div>
+
+        <div class="home-footprint matte-card">
+          <div class="home-footprint-copy">
+            <h3>全端原生体验</h3>
+            <p>基于 Flutter 开发，Android 主线优先，同一套自适应界面覆盖手机与桌面；离线演示开箱即读，真实接入凭授权使用。</p>
+          </div>
+          <div class="footprint-stats">
+            <div class="package-stat">
+              <strong class="num">20.1 <small>MiB</small></strong>
+              <span>Android arm64 APK</span>
+            </div>
+            <div class="package-stat">
+              <strong class="num">5</strong>
+              <span>目标平台（Flutter）</span>
+            </div>
+            <div class="package-stat">
+              <strong class="num">GPL-3.0</strong>
+              <span>开源许可证</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Download -->
+      <section id="download" class="home-wrap home-section download-section" aria-labelledby="download-title">
+        <div class="section-intro">
+          <h2 id="download-title">下载源流</h2>
+          <a href="https://github.com/determine123/shuiyuan-flow/releases/tag/v0.3.1" class="home-text-link" rel="noopener">
+            正式版 0.3.1 · 更新日志
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 12h13m0 0-5-5m5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        </div>
+        <div class="download-grid">
+          <article class="download-card matte-card" data-current="true">
+            <div class="download-card-top">
+              <span class="download-os-icon-raw" aria-hidden="true">🤖</span>
+              <span class="download-current-label"><span class="download-current-dot" aria-hidden="true"></span>推荐</span>
+            </div>
+            <h3>Android</h3>
+            <p class="t-meta">arm64-v8a · APK · 20.1 MiB</p>
+            <div class="package-actions">
+              <a class="dl-link dl-link-primary" href="https://github.com/determine123/shuiyuan-flow/releases/download/v0.3.1/shuiyuan-flow-v0.3.1-arm64.apk" rel="noopener" aria-label="下载 Android APK">
+                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                下载 APK
+              </a>
+            </div>
+            <div class="download-card-foot">
+              <span class="fine">离线演示模式 · 数据虚构 · debug 签名可侧载，正式商店签名待补</span>
+            </div>
+          </article>
+
+          <article class="download-card matte-card">
+            <div class="download-card-top">
+              <span class="download-os-icon-raw" aria-hidden="true">🧭</span>
+            </div>
+            <h3>Web / PWA</h3>
+            <p class="t-meta">手机浏览器直接体验</p>
+            <div class="package-actions">
+              <a class="dl-link" href="https://github.com/determine123/shuiyuan-flow/tree/main/web" rel="noopener">
+                查看 web/ 客户端
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12h13m0 0-5-5m5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </a>
+            </div>
+            <div class="download-card-foot">
+              <a class="home-text-link" href="https://github.com/determine123/shuiyuan-flow/tree/main/web" rel="noopener" style="padding-top:12px;border-top:1px solid var(--hairline);width:100%;font-size:13px;">本地起服务后同一 Wi-Fi 访问，可添加到主屏幕</a>
+            </div>
+          </article>
+
+          <article class="download-card matte-card">
+            <div class="download-card-top">
+              <span class="download-os-icon-raw" aria-hidden="true">🪟</span>
+            </div>
+            <h3>Windows</h3>
+            <p class="t-meta">x64 · 桌面工程已包含</p>
+            <div class="package-actions">
+              <a class="dl-link" href="https://github.com/determine123/shuiyuan-flow/blob/main/docs/BUILD.md" rel="noopener">
+                构建说明
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12h13m0 0-5-5m5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </a>
+            </div>
+            <div class="download-card-foot">
+              <span class="fine">窗口标题与可执行文件信息已统一为「源流 · Shuiyuan Flow」，公开仓库暂未提供桌面安装包。</span>
+            </div>
+          </article>
+
+          <article class="download-card matte-card">
+            <div class="download-card-top">
+              <span class="download-os-icon-raw" aria-hidden="true">🐧</span>
+            </div>
+            <h3>Linux</h3>
+            <p class="t-meta">x64 · 桌面工程已包含</p>
+            <div class="package-actions">
+              <a class="dl-link" href="https://github.com/determine123/shuiyuan-flow/blob/main/docs/BUILD.md" rel="noopener">
+                构建说明
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12h13m0 0-5-5m5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </a>
+            </div>
+            <div class="download-card-foot">
+              <span class="fine">Release 编译与原生集成测试已在 WSLg 环境通过，公开仓库暂未提供安装包。</span>
+            </div>
+          </article>
+
+          <article class="download-card matte-card">
+            <div class="download-card-top">
+              <span class="download-os-icon-raw" aria-hidden="true">🍎</span>
+            </div>
+            <h3>iOS / macOS</h3>
+            <p class="t-meta">工程已包含 · 待在对应宿主验证</p>
+            <div class="package-actions">
+              <a class="dl-link" href="https://github.com/determine123/shuiyuan-flow/blob/main/docs/BUILD.md" rel="noopener">
+                构建说明
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12h13m0 0-5-5m5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </a>
+            </div>
+            <div class="download-card-foot">
+              <span class="fine">iOS 返回图标与交互已平台化，工程尚未在对应宿主验证，公开仓库暂不提供 IPA / DMG。</span>
+            </div>
+          </article>
+
+          <article class="download-card matte-card">
+            <div class="download-card-top">
+              <span class="download-os-icon-raw" aria-hidden="true">💻</span>
+            </div>
+            <h3>源码与反馈</h3>
+            <p class="t-meta">GPL-3.0 · 公开仓库</p>
+            <div class="package-actions">
+              <a class="dl-link" href="https://github.com/determine123/shuiyuan-flow" rel="noopener">
+                GitHub 仓库
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12h13m0 0-5-5m5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </a>
+              <a class="dl-link" href="https://github.com/determine123/shuiyuan-flow/issues" rel="noopener">
+                反馈 Issue
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12h13m0 0-5-5m5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </a>
+            </div>
+            <div class="download-card-foot">
+              <span class="fine">欢迎 Star、提 Issue 或参与开发；提交前请阅读贡献指南与开发环境说明。</span>
+            </div>
+          </article>
+        </div>
+        <div class="download-links">
+          <a class="home-text-link" href="https://github.com/determine123/shuiyuan-flow/releases/download/v0.3.1/shuiyuan-flow-v0.3.1-arm64.apk" rel="noopener">
+            SHA-256 e6ed3557… 校验说明
+          </a>
+          <a class="home-text-link" href="https://github.com/determine123/shuiyuan-flow/blob/main/docs/BUILD.md" rel="noopener">
+            构建指南
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 12h13m0 0-5-5m5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+          <a class="home-text-link" href="https://github.com/determine123/shuiyuan-flow/releases" rel="noopener">
+            全部 Release
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 12h13m0 0-5-5m5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        </div>
+      </section>
+
+      <!-- Security -->
+      <section id="security" class="home-wrap home-section home-section-compact" aria-labelledby="security-title">
+        <div class="home-security matte-card">
+          <div class="security-head">
+            <span class="security-icon-raw" aria-hidden="true">🔒</span>
+            <div>
+              <h2 id="security-title">隐私</h2>
+              <p>收藏、草稿、浏览历史与阅读设置只保存在本机；凭据使用系统安全存储，不收集 jAccount 密码，无分析上报、无广告、无上游自动更新。</p>
+            </div>
+          </div>
+          <div class="security-actions">
+            <a class="home-text-link" href="https://github.com/determine123/shuiyuan-flow/blob/main/docs/ANDROID_LIVE_INTEGRATION.md" rel="noopener">
+              网络与隐私
+              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 12h13m0 0-5-5m5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+            <a class="home-text-link" href="https://github.com/determine123/shuiyuan-flow/blob/main/.github/workflows/release.yml" rel="noopener">
+              构建流程
+              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 12h13m0 0-5-5m5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Gallery -->
+      <section id="gallery" class="home-wrap home-section" aria-labelledby="gallery-title">
+        <div class="section-intro">
+          <h2 id="gallery-title">截图</h2>
+          <span class="t-meta">以下均为离线演示模式的虚构界面渲染</span>
+        </div>
+        <div class="gallery">
+          <figure class="gallery-item is-wide">
+            <img src="assets/shots/desktop-feed-light.png" alt="桌面端浅色发现流（虚构演示数据）" width="1440" height="900" loading="lazy" decoding="async">
+            <figcaption><strong>桌面端 · 发现流</strong>宽屏三栏：侧边导航、话题卡片、站点上下文栏</figcaption>
+          </figure>
+          <figure class="gallery-item is-wide">
+            <img src="assets/shots/desktop-inline-dark.png" alt="桌面端深色内嵌阅读（虚构演示数据）" width="1440" height="900" loading="lazy" decoding="async">
+            <figcaption><strong>桌面端 · 内嵌阅读</strong>宽屏下在列表旁直接读帖，保持上下文</figcaption>
+          </figure>
+          <figure class="gallery-item is-tall">
+            <img src="assets/shots/mobile-feed-light.png" alt="手机端浅色发现页（虚构演示数据）" width="390" height="844" loading="lazy" decoding="async">
+            <figcaption><strong>发现页 · 浅色圣诞主题</strong></figcaption>
+          </figure>
+          <figure class="gallery-item is-tall">
+            <img src="assets/shots/mobile-feed-dark.png" alt="手机端深色发现页（虚构演示数据）" width="390" height="844" loading="lazy" decoding="async">
+            <figcaption><strong>发现页 · 深色圣诞主题</strong></figcaption>
+          </figure>
+          <figure class="gallery-item is-tall">
+            <img src="assets/shots/mobile-thread.png" alt="手机端话题阅读器（虚构演示数据）" width="390" height="844" loading="lazy" decoding="async">
+            <figcaption><strong>话题详情 · 楼层阅读</strong></figcaption>
+          </figure>
+          <figure class="gallery-item is-tall">
+            <img src="assets/shots/mobile-categories.png" alt="手机端板块导览（虚构演示数据）" width="390" height="844" loading="lazy" decoding="async">
+            <figcaption><strong>板块导览 · 节日灯串头部</strong></figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section id="faq" class="home-wrap home-section home-section-compact" aria-labelledby="faq-title">
+        <div class="section-intro">
+          <h2 id="faq-title">常见问题</h2>
+        </div>
+        <div class="faq-list">
+          <details open>
+            <summary>源流是水源社区官方客户端吗？</summary>
+            <p>不是。源流是面向上海交通大学水源社区的非官方客户端，项目已取得站务许可，但不代表学校或社区的官方立场。</p>
+          </details>
+          <details>
+            <summary>现在能连接真实的水源社区吗？</summary>
+            <p>目前默认运行离线体验模式。真实接入需要站方许可、User API Key 配置与用户授权，部分个人统计与撤销接口尚未在真实站点联调；未验证的能力会显示占位与重试提示。</p>
+          </details>
+          <details>
+            <summary>为什么 APK 是 debug 签名？</summary>
+            <p>当前 v0.3.1 为公开测试阶段的离线演示构建，使用 debug 签名便于早期体验，正式商店签名待补。请仅从本页或 GitHub Releases 下载，不要使用其他项目的安装包或源。</p>
+          </details>
+          <details>
+            <summary>桌面端和 iOS 有安装包吗？</summary>
+            <p>源码包含 Android、iOS、Windows、macOS、Linux 五端工程，目前公开 Release 仅提供 Android arm64 APK。其余平台可按 <a href="https://github.com/determine123/shuiyuan-flow/blob/main/docs/BUILD.md" rel="noopener">构建指南</a> 自行编译。</p>
+          </details>
+          <details>
+            <summary>项目使用什么许可证？</summary>
+            <p>项目以 <a href="https://github.com/determine123/shuiyuan-flow/blob/main/LICENSE" rel="noopener">GPL-3.0</a> 开源，欢迎查看源码、提交 Issue 或参与贡献。</p>
+          </details>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <img src="assets/icon.svg" alt="" width="26" height="26">
+        <span class="footer-word">源流 <span>Shuiyuan Flow</span></span>
+        <span class="footer-desc">上海交通大学水源社区非官方客户端</span>
+      </div>
+      <nav class="footer-links" aria-label="页脚链接">
+        <a href="https://github.com/determine123/shuiyuan-flow" rel="noopener">GitHub</a>
+        <a href="https://github.com/determine123/shuiyuan-flow/releases" rel="noopener">Releases</a>
+        <a href="https://github.com/determine123/shuiyuan-flow/blob/main/CHANGELOG.md" rel="noopener">变更日志</a>
+        <a href="https://github.com/determine123/shuiyuan-flow/blob/main/docs/BUILD.md" rel="noopener">构建指南</a>
+        <a href="https://github.com/determine123/shuiyuan-flow/blob/main/LICENSE" rel="noopener">GPL-3.0</a>
+      </nav>
+    </div>
+    <p class="footer-fine">© 2026 源流 Shuiyuan Flow 贡献者 · 本项目与上海交通大学及水源社区官方无关联 · 离线演示内容均为虚构 · 界面截图仅用于展示。</p>
+  </footer>
+
+  <dialog class="shot-lightbox" id="shotLightbox" aria-label="界面大图">
+    <div class="shot-lightbox-inner">
+      <div class="shot-lightbox-bar">
+        <div class="shot-lightbox-tabs" role="group" aria-label="选择界面">
+          <button type="button" data-lightbox-shot="desktop">桌面端</button>
+          <button type="button" data-lightbox-shot="mobileLight">手机端</button>
+          <button type="button" data-lightbox-shot="mobileThread">楼层</button>
+        </div>
+        <button type="button" class="shot-lightbox-close" id="lightboxClose">关闭</button>
+      </div>
+      <div class="shot-lightbox-frame"><span class="theme-shot"><img id="lightboxImg" src="assets/shots/desktop-feed-light.png" alt="界面大图"></span></div>
+    </div>
+  </dialog>
+
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var toggle = document.getElementById('themeToggle');
+      var storeKey = 'sy-home-theme';
+      var saved = null;
+      try { saved = localStorage.getItem(storeKey); } catch (e) {}
+      var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      var initial = saved || (prefersDark ? 'dark' : 'light');
+      root.setAttribute('data-theme', initial);
+      if (!root.getAttribute('data-preview-theme')) root.setAttribute('data-preview-theme', initial);
+      function sync() {
+        toggle.setAttribute('aria-pressed', root.getAttribute('data-theme') === 'dark' ? 'true' : 'false');
+      }
+      sync();
+      toggle.addEventListener('click', function () {
+        var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', next);
+        root.setAttribute('data-preview-theme', next);
+        try { localStorage.setItem(storeKey, next); } catch (e) {}
+        sync();
+        syncPreview();
+        updateLightbox();
+      });
+
+      var pLight = document.getElementById('previewLight');
+      var pDark = document.getElementById('previewDark');
+      function syncPreview() {
+        var dark = root.getAttribute('data-preview-theme') === 'dark';
+        pLight.setAttribute('aria-pressed', dark ? 'false' : 'true');
+        pDark.setAttribute('aria-pressed', dark ? 'true' : 'false');
+      }
+      pLight.addEventListener('click', function () { root.setAttribute('data-preview-theme', 'light'); syncPreview(); updateLightbox(); });
+      pDark.addEventListener('click', function () { root.setAttribute('data-preview-theme', 'dark'); syncPreview(); updateLightbox(); });
+      syncPreview();
+
+      var menuBtn = document.getElementById('menuToggle');
+      var mobileNav = document.getElementById('mobileNav');
+      menuBtn.addEventListener('click', function () {
+        var open = mobileNav.hidden;
+        mobileNav.hidden = !open;
+        menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        menuBtn.classList.toggle('is-open', open);
+      });
+      mobileNav.addEventListener('click', function (e) {
+        if (e.target.tagName === 'A') { mobileNav.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); menuBtn.classList.remove('is-open'); }
+      });
+
+      var SHOTS = {
+        desktop: { light: 'assets/shots/desktop-feed-light.png', dark: 'assets/shots/desktop-inline-dark.png' },
+        mobileLight: { light: 'assets/shots/mobile-feed-light.png', dark: 'assets/shots/mobile-feed-dark.png' },
+        mobileThread: { light: 'assets/shots/mobile-thread.png', dark: 'assets/shots/mobile-settings.png' }
+      };
+      var lightbox = document.getElementById('shotLightbox');
+      var lightboxImg = document.getElementById('lightboxImg');
+      var currentShot = 'desktop';
+      function updateLightbox() {
+        var theme = root.getAttribute('data-preview-theme') === 'dark' ? 'dark' : 'light';
+        lightboxImg.src = SHOTS[currentShot][theme];
+      }
+      function selectShot(shot) {
+        currentShot = shot;
+        document.querySelectorAll('[data-lightbox-shot]').forEach(function (btn) {
+          btn.setAttribute('aria-pressed', btn.getAttribute('data-lightbox-shot') === shot ? 'true' : 'false');
+        });
+        updateLightbox();
+      }
+      function openLightbox(shot) {
+        selectShot(shot);
+        if (lightbox.showModal) lightbox.showModal();
+      }
+      document.querySelectorAll('.device-shot-trigger').forEach(function (btn) {
+        btn.addEventListener('click', function () { openLightbox(btn.getAttribute('data-shot')); });
+      });
+      document.querySelectorAll('[data-lightbox-shot]').forEach(function (btn) {
+        btn.addEventListener('click', function () { selectShot(btn.getAttribute('data-lightbox-shot')); });
+      });
+      document.getElementById('lightboxClose').addEventListener('click', function () { lightbox.close(); });
+      lightbox.addEventListener('click', function (e) { if (e.target === lightbox) lightbox.close(); });
+
+      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!reduce && 'IntersectionObserver' in window) {
+        var targets = document.querySelectorAll('.feature-card, .download-card, .gallery-item, .faq-list details, .home-security');
+        targets.forEach(function (el) { el.classList.add('reveal'); });
+        var io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) { entry.target.classList.add('is-in'); io.unobserve(entry.target); }
+          });
+        }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+        targets.forEach(function (el) { io.observe(el); });
+      }
+    })();
+  </script>
+</body>
+</html>
