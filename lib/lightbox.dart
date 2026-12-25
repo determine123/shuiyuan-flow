@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'media_image.dart';
+
 /// 灯箱里的一张图片：地址与可选说明文字（来自 Markdown 的 alt / title）。
 class LightboxImage {
   final String url;
@@ -15,6 +17,7 @@ Future<void> openImageLightbox(
   BuildContext context,
   List<LightboxImage> images, {
   int initialIndex = 0,
+  MediaAuth auth = MediaAuth.none,
 }) {
   if (images.isEmpty) return Future.value();
   final start = initialIndex < 0
@@ -28,7 +31,7 @@ Future<void> openImageLightbox(
       transitionDuration: const Duration(milliseconds: 180),
       reverseTransitionDuration: const Duration(milliseconds: 140),
       pageBuilder: (context, animation, secondaryAnimation) =>
-          _ImageLightbox(images: images, initialIndex: start),
+          _ImageLightbox(images: images, initialIndex: start, auth: auth),
       transitionsBuilder: (context, animation, secondaryAnimation, child) =>
           FadeTransition(opacity: animation, child: child),
     ),
@@ -38,7 +41,12 @@ Future<void> openImageLightbox(
 class _ImageLightbox extends StatefulWidget {
   final List<LightboxImage> images;
   final int initialIndex;
-  const _ImageLightbox({required this.images, required this.initialIndex});
+  final MediaAuth auth;
+  const _ImageLightbox({
+    required this.images,
+    required this.initialIndex,
+    this.auth = MediaAuth.none,
+  });
 
   @override
   State<_ImageLightbox> createState() => _ImageLightboxState();
@@ -119,6 +127,7 @@ class _ImageLightboxState extends State<_ImageLightbox> {
               itemBuilder: (context, i) => _ZoomableImage(
                 key: ValueKey('lightbox-page-$i'),
                 image: widget.images[i],
+                auth: widget.auth,
               ),
             ),
             Positioned(
@@ -212,7 +221,12 @@ class _ImageLightboxState extends State<_ImageLightbox> {
 /// 单张图片：支持双指缩放（1×–4×）、放大后拖动平移、双击在原始与 2.5× 间切换。
 class _ZoomableImage extends StatefulWidget {
   final LightboxImage image;
-  const _ZoomableImage({super.key, required this.image});
+  final MediaAuth auth;
+  const _ZoomableImage({
+    super.key,
+    required this.image,
+    this.auth = MediaAuth.none,
+  });
 
   @override
   State<_ZoomableImage> createState() => _ZoomableImageState();
@@ -267,53 +281,96 @@ class _ZoomableImageState extends State<_ZoomableImage> {
         // 未放大时把横向拖动让给 PageView 切换图片；放大后再接管平移。
         panEnabled: _zoomed,
         child: SizedBox.expand(
-          child: Image.network(
-            widget.image.url,
-            fit: BoxFit.contain,
-            loadingBuilder: (context, child, progress) {
-              if (progress == null) return child;
-              final total = progress.expectedTotalBytes;
-              return Center(
-                child: SizedBox(
-                  width: 30,
-                  height: 30,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.4,
-                    color: Colors.white70,
-                    value: total == null || total <= 0
-                        ? null
-                        : progress.cumulativeBytesLoaded / total,
-                  ),
-                ),
-              );
-            },
-            errorBuilder: (context, error, stackTrace) => const Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.broken_image_outlined,
-                    size: 42,
-                    color: Colors.white38,
-                  ),
-                  SizedBox(height: 10),
-                  Text(
-                    '图片加载失败',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    '请检查网络连接后重试',
-                    style: TextStyle(color: Colors.white38, fontSize: 12),
-                  ),
-                ],
-              ),
+          child: _LightboxImageView(
+            url: widget.image.url,
+            auth: widget.auth,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 灯箱单张图片：站内图片带凭据加载；失败时显示原因并可点击重试。
+class _LightboxImageView extends StatefulWidget {
+  final String url;
+  final MediaAuth auth;
+  const _LightboxImageView({required this.url, required this.auth});
+
+  @override
+  State<_LightboxImageView> createState() => _LightboxImageViewState();
+}
+
+class _LightboxImageViewState extends State<_LightboxImageView> {
+  int _attempt = 0;
+
+  void _retry() => setState(() => _attempt += 1);
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = imageProviderFor(
+      widget.url,
+      widget.auth,
+      attempt: _attempt,
+    );
+    return Image(
+      key: ValueKey('${widget.url}#$_attempt'),
+      image: provider,
+      fit: BoxFit.contain,
+      gaplessPlayback: true,
+      loadingBuilder: (context, child, progress) {
+        if (progress == null) return child;
+        final total = progress.expectedTotalBytes;
+        return Center(
+          child: SizedBox(
+            width: 30,
+            height: 30,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.4,
+              color: Colors.white70,
+              value: total == null || total <= 0
+                  ? null
+                  : progress.cumulativeBytesLoaded / total,
             ),
           ),
+        );
+      },
+      errorBuilder: (context, error, stackTrace) => Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.broken_image_outlined,
+              size: 42,
+              color: Colors.white38,
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              '图片加载失败',
+              style: TextStyle(
+                color: Colors.white70,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              mediaErrorText(error),
+              style: const TextStyle(color: Colors.white38, fontSize: 12),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: const Key('lightbox-retry'),
+              onPressed: _retry,
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: const Text('重试'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Colors.white30),
+              ),
+            ),
+          ],
         ),
       ),
     );

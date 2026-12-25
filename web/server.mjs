@@ -319,6 +319,25 @@ function createApp() {
     }, { compressible: upstream.ok && TEXTUAL_TYPE.test(contentType) });
   }
 
+  /** 图片缓存按「URL + 凭据身份」隔离：需登录才能看的图片绝不跨账号共享。 */
+  function mediaCacheKey(url, key, clientId) {
+    if (!key || !clientId) return `${url}#anon`;
+    const identity = createHash('sha256').update(`${key}|${clientId}`).digest('hex').slice(0, 12);
+    return `${url}#${identity}`;
+  }
+
+  function sendMedia(req, res, status, buffer, type, cacheState, extra = {}) {
+    res.writeHead(status, {
+      'Content-Type': type,
+      'Cache-Control': 'private, max-age=600',
+      Vary: 'X-Shuiyuan-Key, X-Shuiyuan-Client-Id',
+      'X-Cache': cacheState,
+      ...SECURITY_HEADERS,
+      ...extra,
+    });
+    res.end(buffer);
+  }
+
   async function proxyMedia(req, res, urlParam) {
     let target;
     try {
@@ -330,18 +349,18 @@ function createApp() {
       return sendError(req, res, 403, '仅支持加载水源社区内的图片。', 'FORBIDDEN');
     }
     const url = target.toString();
-    const cached = mediaCache.get(url);
+    const rawKey = String(req.headers['x-shuiyuan-key'] || '').trim();
+    const rawClientId = String(req.headers['x-shuiyuan-client-id'] || '').trim();
+    const cacheKey = mediaCacheKey(url, rawKey, rawClientId);
+    const cached = mediaCache.get(cacheKey);
     if (cached && Date.now() - cached.at < MEDIA_CACHE_TTL_MS) {
-    res.writeHead(200, {
-      'Content-Type': cached.type,
-      'Cache-Control': 'public, max-age=600',
-      'X-Cache': 'HIT',
-      ...SECURITY_HEADERS,
-    });
-    res.end(cached.buffer);
-    return;
+      mediaCache.delete(cacheKey);
+      mediaCache.set(cacheKey, cached);
+      sendMedia(req, res, 200, cached.buffer, cached.type, 'HIT');
+      return;
     }
-    const { headers } = upstreamHeaders(req);
+    const { headers, key, clientId } = upstreamHeaders(req);
+    const authorized = Boolean(key && clientId);
     delete headers.Accept;
     headers.Accept = 'image/avif,image/webp,image/*,*/*;q=0.8';
     let upstream;
@@ -353,25 +372,37 @@ function createApp() {
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch {
-      return sendError(req, res, 502, '图片加载失败。', 'UPSTREAM_ERROR');
+      return sendError(req, res, 502, '图片加载失败，请检查校园网或网络后重试。', 'UPSTREAM_ERROR');
+    }
+    if (upstream.status === 429) {
+      return sendError(req, res, 429, '图片加载过于频繁，请稍后重试。', 'RATE_LIMITED', { 'Retry-After': '60' });
+    }
+    if (upstream.status === 401 || upstream.status === 403) {
+      return sendError(
+        req,
+        res,
+        authorized ? 403 : 401,
+        authorized ? '当前账号无权查看这张图片。' : '图片需要登录后才能查看，请重新授权。',
+        'AUTH_REQUIRED',
+      );
+    }
+    if (upstream.status === 404) {
+      return sendError(req, res, 404, '图片不存在或已被删除。', 'NOT_FOUND');
     }
     if (!upstream.ok) {
-      return sendError(req, res, upstream.status, '图片需要登录后才能访问。', 'AUTH_REQUIRED');
+      return sendError(req, res, upstream.status >= 500 ? 502 : upstream.status, '图片加载失败。', upstream.status >= 500 ? 'UPSTREAM_ERROR' : 'UPSTREAM_STATUS');
     }
     const buffer = Buffer.from(await upstream.arrayBuffer());
+    if (buffer.length === 0) {
+      return sendError(req, res, 502, '图片内容为空。', 'UPSTREAM_ERROR');
+    }
     const contentType = upstream.headers.get('content-type') || 'image/png';
     if (!/^image\//.test(contentType)) {
       return sendError(req, res, 415, '目标不是图片资源。', 'UNSUPPORTED_MEDIA');
     }
     if (mediaCache.size >= MEDIA_CACHE_LIMIT) mediaCache.delete(mediaCache.keys().next().value);
-    mediaCache.set(url, { buffer, type: contentType, at: Date.now() });
-    res.writeHead(200, {
-      'Content-Type': contentType,
-      'Cache-Control': 'public, max-age=600',
-      'X-Cache': 'MISS',
-      ...SECURITY_HEADERS,
-    });
-    res.end(buffer);
+    mediaCache.set(cacheKey, { buffer, type: contentType, at: Date.now() });
+    sendMedia(req, res, 200, buffer, contentType, 'MISS');
   }
 
   function prunePendingAuths() {

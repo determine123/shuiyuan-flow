@@ -2,13 +2,27 @@
 
 源流 · Shuiyuan Flow 的版本变更记录。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，提交信息遵循 Conventional Commits，可由 `git cliff` 按 `cliff.toml` 生成（见 [发版流程](docs/release.md)）。
 
-版本号取自 `pubspec.yaml`（`0.3.1+4`），Git tag 使用 `vX.Y.Z`。
+版本号取自 `pubspec.yaml`（`0.3.2+5`），Git tag 使用 `vX.Y.Z`。
 
 ## [Unreleased]
 
 ### 🌟 新功能
 
 - 官网（`website/`）：参考 LinDo 官网设计体系重做首页——瓷白 / 曜暗配色与暖琥珀强调色、斜置视觉幕墙 Hero（倾斜滚动的界面截图与源流 UI 微卡）、磨砂微颗粒功能矩阵、全端体验指标栏、平台下载矩阵（Android APK / Web PWA / Windows / Linux / iOS·macOS / 源码）、隐私说明、截图画廊、常见问题与截图灯箱；支持浅深色切换、预览主题切换（浅色 / 深色截图对照）、移动端折叠菜单与无横向溢出的响应式布局。
+
+## [0.3.2] - 2026-12-26
+
+### 🐛 修复
+
+- Android 端看不到他人帖子中的图片：水源社区 `/uploads/` 等站内图片需要登录后访问，而正文图片走 `Image.network` 时不携带 `User-Api-Key`，被站点登录墙拦下后显示空白或失败占位。新增 `lib/media_image.dart`：站内图片（`uploads` / `images` / `user_avatar` / `assets`）改走带 `X-Shuiyuan-Key` / `X-Shuiyuan-Client-Id`（直连时为 `User-Api-Key` / `User-Api-Client-Id`）的 `CommunityImageLoader`，并提供 48 MB / 80 条 LRU 内存缓存与同 URL 并发合并；正文 `HtmlWidget` 通过 `CommunityWidgetFactory` 接管图片生成，灯箱、头像与编辑器预览同步复用。
+- 图片加载失败不再只显示「图片加载失败」：区分「需要登录后查看，请重新授权」「图片不存在或已被删除」「服务暂时不可用」等提示；正文内联占位展示原因，灯箱新增「重试」按钮（重试通过新的缓存键绕过 Flutter 失败缓存，重新发起请求）。
+- 图片代理（`web/server.mjs`）：`/api/media` 缓存改为按「URL + 凭据身份」隔离，响应加 `Vary: X-Shuiyuan-Key, X-Shuiyuan-Client-Id` 与 `Cache-Control: private`，避免需登录图片被其它账号命中；区分 401（未登录）/ 403（无权）/ 404 / 429 / 非图片资源 / 空响应等错误并给出中文提示。
+- 版本号统一升级为 `0.3.2`（应用内关于页、开源许可页 `applicationVersion`、网络请求 `User-Agent`）。
+
+### ✅ 测试与工程化
+
+- 新增 `test/media_image_test.dart` 9 条（凭据头携带、匿名不带头、401/403 文案、404 与非图片拒绝、同 URL 同凭据缓存命中与换账号重新请求、代理错误包透出、Provider 选择、失败重试渲染）；`test/lightbox_test.dart` 补充重试按钮断言；`web/test/server.test.mjs` 新增 2 条（图片缓存按凭据隔离、401/403/403 白名单错误）。
+- 全量 `flutter analyze` 0 issues、`flutter test` 156/156、`flutter test qa/browsing_acceptance_test.dart` 7/7、`node --test web/test/*.test.mjs` 12/12；离线构建 arm64 Release APK（`COMMUNITY_ACCESS_ENABLED=true`）并通过 `check-apk.py --mode release --engine-abis arm64-v8a` 校验。
 
 ## [0.3.1] - 2026-12-25
 

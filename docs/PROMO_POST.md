@@ -1,6 +1,6 @@
 # 水源社区宣传帖素材
 
-面向水源社区发布推广帖的文案素材，按「帖子标题 / 帖子正文 / 更新日志」三部分整理，附录为配图对照与发布口径。文案以 `v0.3.1` 的实际功能与限制为准；发版后如有变化，请同步更新本文件与 Release 说明。
+面向水源社区发布推广帖的文案素材，按「帖子标题 / 帖子正文 / 更新日志」三部分整理，附录为配图对照与发布口径。文案以 `v0.3.2` 的实际功能与限制为准；发版后如有变化，请同步更新本文件与 Release 说明。
 
 发布口径（与 [AGENTS.md](../AGENTS.md) 的合规红线一致）：
 
@@ -17,7 +17,7 @@
 **备选**
 
 1. 【开源：源流】水源社区安卓 / Win / Mac / Linux 客户端来啦！Flutter 五端自适应，手机和桌面一套界面（圣诞主题默认开启）
-2. 【开源】源流 v0.3.1：水源社区非官方 Flutter 客户端，Android 已可侧载，默认离线演示、无服务器、无收集、无付费
+2. 【开源】源流 v0.3.2：水源社区非官方 Flutter 客户端，Android 已可侧载，默认离线演示、无服务器、无收集、无付费
 3. 给水源做了个非官方客户端「源流」：五端自适应、Markdown 预览、图片灯箱、本地收藏与草稿，GPL-3.0 开源
 
 **发帖位置与标签**
@@ -102,7 +102,7 @@
 
 - GitHub 仓库：https://github.com/determine123/shuiyuan-flow
 - 下载：https://github.com/determine123/shuiyuan-flow/releases
-  - 选择最新版本 `v0.3.1`，附件 `shuiyuan-flow-v0.3.1-arm64.apk`（arm64-v8a，21,103,386 字节 / 约 20.1 MiB，SHA-256 `e6ed3557947bd8ac44f86a5d050e418e910c1faffde50c05acecfa6d53eac1cd`）；允许「安装未知来源应用」后侧载安装，首次打开为离线演示模式。
+  - 选择最新版本 `v0.3.2`，附件 `shuiyuan-flow-v0.3.2-arm64.apk`（arm64-v8a，21,103,578 字节 / 约 20.1 MiB，SHA-256 `26e5c1e67a03aa37efe290dac0b44c3874f4234ec3666a16b3ca7582457ae47f`）；允许「安装未知来源应用」后侧载安装，首次打开为离线演示模式。
 - 项目官网：https://determine123.github.io/shuiyuan-flow/
 - 问题反馈：https://github.com/determine123/shuiyuan-flow/issues（请勿在 Issue 里粘贴凭据、Cookie 或真实社区帖子）
 - 开源许可：GPL-3.0
@@ -117,23 +117,24 @@
 - Release 下载：https://github.com/determine123/shuiyuan-flow/releases
 - 项目介绍：https://determine123.github.io/shuiyuan-flow/
 
-（v0.3.1 更新日志附在本帖文末）
+（v0.3.2 更新日志附在本帖文末）
 ````
 
-## 第三部分 · 更新日志（v0.3.1 · 首个公开版本，可直接附在正文末尾或单独跟帖）
+## 第三部分 · 更新日志（v0.3.2，可直接附在正文末尾或单独跟帖）
 
 ````text
-源流 v0.3.1 更新日志 · 首个公开版本
+源流 v0.3.2 更新日志
 
 【下载信息】
-- Release：https://github.com/determine123/shuiyuan-flow/releases/tag/v0.3.1
-- 附件：shuiyuan-flow-v0.3.1-arm64.apk（arm64-v8a，21,103,386 字节 / 约 20.1 MiB）
+- Release：https://github.com/determine123/shuiyuan-flow/releases/tag/v0.3.2
+- 附件：shuiyuan-flow-v0.3.2-arm64.apk（arm64-v8a，21,103,578 字节 / 约 20.1 MiB）
 - SHA-256：e6ed3557947bd8ac44f86a5d050e418e910c1faffde50c05acecfa6d53eac1cd
 - 签名：debug 证书（CN=Android Debug），仅可侧载，非商店正式签名
 
-【v0.3.1 修复】
-- 应用内「关于」页与开源许可页的版本号统一为 0.3.1，与安装包版本一致（修复此前关于页仍显示 0.2.0 的问题）。
-- 网络请求 User-Agent 同步为 ShuiyuanFlow/0.3.1。
+【v0.3.2 修复】
+- 修复 Android 端看不到他人帖子图片：站内图片改为带凭据加载并支持重试，代理图片缓存按账号隔离。
+- 图片加载失败区分「需要登录」「不存在」「服务暂时不可用」等原因。
+- 版本号统一为 0.3.2，网络请求 User-Agent 同步为 ShuiyuanFlow/0.3.2。
 
 【全新界面与圣诞节日主题】
 - 整体视觉刷新：暖纸浅色 / 墨绿深色主题，统一卡片、按钮、输入框、标签胶囊、导航与自绘品牌标记。

@@ -18,6 +18,7 @@ import 'format.dart';
 import 'forum_api.dart';
 import 'forum_html.dart';
 import 'lightbox.dart';
+import 'media_image.dart';
 import 'markdown_preview.dart';
 import 'models.dart';
 import 'platform_ui.dart';
@@ -2097,7 +2098,7 @@ class _ThreadPageState extends State<ThreadPage> {
     openImageLightbox(context, [
       for (final url in urls)
         LightboxImage(url, alt: url == tapped ? alt : null),
-    ], initialIndex: index < 0 ? 0 : index);
+    ], initialIndex: index < 0 ? 0 : index, auth: widget.state.mediaAuth);
   }
 
   Future<void> load({bool more = false}) async {
@@ -2948,7 +2949,15 @@ class _ThreadPageState extends State<ThreadPage> {
                   );
                   return true;
                 },
+                factoryBuilder: () => CommunityWidgetFactory(
+                  auth: widget.state.mediaAuth,
+                  origin: communityOrigin,
+                ),
                 onTapImage: (meta) => _openImage(p, meta),
+                onErrorBuilder: (context, element, error) =>
+                    element.localName == 'img'
+                    ? _mediaInlineError(context, error)
+                    : null,
                 customWidgetBuilder: (element) =>
                     source.isDemo &&
                         [
@@ -3459,6 +3468,14 @@ class _ComposerPageState extends State<ComposerPage> {
                   ],
                   HtmlWidget(
                     prepared,
+                    factoryBuilder: () => CommunityWidgetFactory(
+                      auth: widget.state.mediaAuth,
+                      origin: communityOrigin,
+                    ),
+                    onErrorBuilder: (context, element, error) =>
+                        element.localName == 'img'
+                        ? _mediaInlineError(context, error)
+                        : null,
                     textStyle: theme.textTheme.bodyLarge?.copyWith(
                       height: 1.65,
                     ),
@@ -3861,7 +3878,7 @@ class SettingsPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '版本 0.3.1 · 非官方客户端\nAndroid / iOS / Windows / macOS / Linux',
+                  '版本 0.3.2 · 非官方客户端\nAndroid / iOS / Windows / macOS / Linux',
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 10),
@@ -3895,7 +3912,7 @@ class SettingsPage extends StatelessWidget {
                       onPressed: () => showLicensePage(
                         context: context,
                         applicationName: '源流 · Shuiyuan Flow',
-                        applicationVersion: '0.3.1',
+                        applicationVersion: '0.3.2',
                       ),
                       child: const Text('开源许可证'),
                     ),
@@ -4336,7 +4353,9 @@ class _ProfilePageState extends State<ProfilePage> {
             child: CircleAvatar(
               radius: 31,
               backgroundColor: scheme.primaryContainer,
-              foregroundImage: image == null ? null : NetworkImage(image),
+              foregroundImage: image == null
+                  ? null
+                  : imageProviderFor(image, state.mediaAuth),
               onForegroundImageError: image == null ? null : (_, __) {},
               child: image != null
                   ? null
@@ -4720,7 +4739,7 @@ class _ProfilePageState extends State<ProfilePage> {
             onTap: () => showLicensePage(
               context: context,
               applicationName: '源流 · Shuiyuan Flow',
-              applicationVersion: '0.3.1',
+              applicationVersion: '0.3.2',
             ),
           ),
         ],
@@ -5407,4 +5426,34 @@ class _InfoBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 正文内图片加载失败时的占位：说明原因，不渲染成「❌」。
+Widget _mediaInlineError(BuildContext context, Object? error) {
+  final scheme = Theme.of(context).colorScheme;
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    decoration: BoxDecoration(
+      color: scheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: scheme.outlineVariant),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.broken_image_outlined,
+          size: 18,
+          color: scheme.onSurfaceVariant,
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            mediaErrorText(error ?? ''),
+            style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+          ),
+        ),
+      ],
+    ),
+  );
 }

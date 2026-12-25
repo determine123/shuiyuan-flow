@@ -46,6 +46,7 @@ void main() {
     expect(find.text('示意图一'), findsOneWidget);
     // 测试环境网络图片必然失败，应展示占位文案而不是抛异常。
     expect(find.text('图片加载失败'), findsOneWidget);
+    expect(find.byKey(const Key('lightbox-retry')), findsOneWidget);
     expect(find.byKey(const Key('lightbox-prev')), findsOneWidget);
     expect(find.byKey(const Key('lightbox-next')), findsOneWidget);
 

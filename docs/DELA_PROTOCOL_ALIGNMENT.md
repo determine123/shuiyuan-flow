@@ -38,7 +38,7 @@
 
 ## 3. 明确未对齐 / 未实现
 
-- 正文图片在 Flutter 端经 `Image.network` 直接加载（同源代理与跨域图片由系统网络栈请求），无独立磁盘图片缓存；`web/` 端同样仅内存短期缓存。
+- 正文图片在 Flutter 端经 `lib/media_image.dart` 的 `CommunityImageLoader` 加载：站内图片（`uploads` / `images` / `user_avatar` / `assets` 及 `<代理>/api/media`）携带凭据头（直连 `User-Api-Key` / `User-Api-Client-Id`，经代理 `X-Shuiyuan-Key` / `X-Shuiyuan-Client-Id`），48 MB / 80 条 LRU 内存缓存与同 URL 并发合并；外站图片仍委托 `NetworkImage`。`HtmlWidget` 通过 `CommunityWidgetFactory` 接管图片生成，灯箱、头像与编辑器预览同步复用，失败时区分「需要登录」「不存在」「服务暂时不可用」并可重试；`web/` 端同样仅内存短期缓存，`/api/media` 缓存按「URL + 凭据身份」隔离。
 - `/notifications` 未读计数、私信、徽章、投票、图片上传：属 MVP 之外，见 [MVP 规划](MVP_PLAN.md) 第 1 节。
 - 浏览器自动授权回调（FE-13）：仍为复制密文回填。
 - 真实站点联调（FE-12）：需站方书面许可，当前未执行；其中 `/user-api-key/revoke` 与媒体地址在真实响应中的具体形态同样未验证。

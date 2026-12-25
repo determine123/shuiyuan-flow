@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'backend_client.dart';
 import 'forum_api.dart';
+import 'media_image.dart';
 import 'models.dart';
 
 class AppState extends ChangeNotifier {
@@ -231,6 +232,19 @@ class AppState extends ChangeNotifier {
     _liveStats = null;
     statsLoading = false;
     statsUnavailable = false;
+  }
+
+  /// 站内媒体图片加载所需的凭据与代理配置：始终与当前仓库实例保持一致。
+  MediaAuth get mediaAuth {
+    final current = repository;
+    if (current is DiscourseRepository) {
+      return MediaAuth(
+        proxy: current.proxy,
+        apiKey: current.apiKey,
+        clientId: current.clientId,
+      );
+    }
+    return MediaAuth(proxy: backendUri);
   }
 
   /// 当前账号信息：离线体验使用虚构演示用户；联网后来自 `/session/current.json`。

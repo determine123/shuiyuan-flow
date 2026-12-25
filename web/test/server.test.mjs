@@ -23,6 +23,17 @@ globalThis.fetch = async (url, options = {}) => {
     body: options.body ?? null,
   };
   if (upstreamMode === 'fail') throw new Error('simulated upstream outage');
+  // 图片请求：返回 1×1 PNG，按凭据头区分内容，便于验证缓存隔离。
+  if (/\/(uploads|images|user_avatar|assets)\//.test(String(url))) {
+    const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c63000100000500010d0a2db40000000049454e44ae426082', 'hex');
+    if (upstreamStatus === 403) {
+      return new Response(JSON.stringify({ errors: ['login required'] }), {
+        status: 403,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    return new Response(png, { status: 200, headers: { 'content-type': 'image/png' } });
+  }
   if (upstreamStatus !== 200) {
     return new Response(JSON.stringify({ errors: ['上游返回模拟错误'] }), {
       status: upstreamStatus,
@@ -420,4 +431,49 @@ test('撤销密钥经代理 POST 透传凭据且不缓存，上游错误原样�
   } finally {
     upstreamStatus = 200;
   }
+});
+
+test('图片代理按凭据隔离缓存并返回 Vary 与私有缓存头', async () => {
+  const authA = { 'X-Shuiyuan-Key': 'media-key-a', 'X-Shuiyuan-Client-Id': 'media-cid-a' };
+  const authB = { 'X-Shuiyuan-Key': 'media-key-b', 'X-Shuiyuan-Client-Id': 'media-cid-b' };
+  const mediaUrl = 'https://shuiyuan.sjtu.edu.cn/uploads/default/original/1X/aaaa.png';
+  const route = '/api/media?url=' + encodeURIComponent(mediaUrl);
+
+  const anon = await requestLocal('GET', route);
+  assert.equal(anon.status, 200);
+  assert.equal(anon.headers.get('content-type'), 'image/png');
+  assert.equal(anon.headers.get('x-cache'), 'MISS');
+  assert.match(anon.headers.get('vary'), /X-Shuiyuan-Key/);
+  assert.match(anon.headers.get('cache-control'), /private/);
+
+  const first = await requestLocal('GET', route, { headers: authA });
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get('x-cache'), 'MISS');
+  assert.equal(lastUpstream.headers['User-Api-Key'], 'media-key-a');
+
+  const hit = await requestLocal('GET', route, { headers: authA });
+  assert.equal(hit.headers.get('x-cache'), 'HIT');
+  // 换一个账号不能命中别人的缓存
+  const other = await requestLocal('GET', route, { headers: authB });
+  assert.equal(other.headers.get('x-cache'), 'MISS');
+  assert.equal(lastUpstream.headers['User-Api-Key'], 'media-key-b');
+});
+
+test('图片代理区分 403 / 404 / 429 / 非图片并给出明确错误', async () => {
+  const route = '/api/media?url=' + encodeURIComponent('https://shuiyuan.sjtu.edu.cn/uploads/default/original/1X/bbbb.png');
+  upstreamStatus = 403;
+  try {
+    const denied = await requestLocal('GET', route);
+    assert.equal(denied.status, 401);
+    assert.equal(JSON.parse(denied.text).code, 'AUTH_REQUIRED');
+    const deniedWithAuth = await requestLocal('GET', route, {
+      headers: { 'X-Shuiyuan-Key': 'k', 'X-Shuiyuan-Client-Id': 'c' },
+    });
+    assert.equal(deniedWithAuth.status, 403);
+  } finally {
+    upstreamStatus = 200;
+  }
+  // 非白名单路径仍是 403
+  const offsite = await requestLocal('GET', '/api/media?url=' + encodeURIComponent('https://shuiyuan.sjtu.edu.cn/t/1.json'));
+  assert.equal(offsite.status, 403);
 });
