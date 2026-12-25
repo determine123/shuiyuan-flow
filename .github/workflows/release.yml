@@ -62,14 +62,17 @@ jobs:
         run: |
           APK="build/app/outputs/flutter-apk/app-release.apk"
           ASSET="shuiyuan-flow-${TAG}-arm64.apk"
+          # gh release upload 不支持改名，先把产物复制为发布附件名再上传。
+          cp "$APK" "dist-$ASSET"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG 已存在，仅上传附件"
+            gh release delete-asset "$TAG" "$ASSET" --yes >/dev/null 2>&1 || true
           else
             PRERELEASE=""
             if [[ "$TAG" == *-* ]]; then PRERELEASE="--prerelease"; fi
             gh release create "$TAG" --title "源流 $TAG" --notes-file release-notes.md $PRERELEASE
           fi
-          gh release upload "$TAG" "$APK#$ASSET" --clobber
+          gh release upload "$TAG" "dist-$ASSET" --clobber
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: shuiyuan-flow-${{ inputs.tag || github.ref_name }}-arm64
