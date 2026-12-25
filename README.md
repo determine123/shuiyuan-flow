@@ -137,7 +137,7 @@ node server.mjs
 | --- | --- |
 | `lib/` | Flutter 客户端：自适应界面、数据层、主题与圣诞装饰、图片灯箱、快捷键、Markdown 预览、User API Key 授权 |
 | `web/` | 零第三方依赖 Node.js 同源代理与 PWA 客户端（v1.3.0） |
-| `website/` | 项目官网静态页（GitHub Pages） |
+| `website/` | 项目官网静态页（GitHub Pages）：瓷白 / 曜暗主题、斜置视觉幕墙 Hero、磨砂卡片功能区、平台下载矩阵与截图灯箱 |
 | `qa/` | 浏览体验验收测试（`browsing_acceptance_test.dart` 等） |
 | `scripts/` | APK 校验（`check-apk.py`）、发版与本地工具链脚本 |
 | `docs/` | 规划、协议对齐、构建、发版、浏览体验审计与[宣传帖素材](docs/PROMO_POST.md)等长期文档 |
