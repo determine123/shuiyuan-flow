@@ -127,6 +127,7 @@ Android 安装与启动复验脚本见 `scripts/verify-android.ps1`，详细说�
 `docs/MVP_PLAN.md`：MVP 边界、功能拆解、页面原型与前后端契约。  
 `docs/DELA_PROTOCOL_ALIGNMENT.md`：Flutter 数据层与 Dela 实测协议的对照及未对齐项。  
 `docs/ANDROID_LIVE_INTEGRATION.md`：真实社区接入准备与个人中心接口的未验证说明。  
+`docs/PROMO_POST.md`：面向水源社区的宣传帖素材（标题、正文、更新日志与发布口径），配图在 `docs/images/promo/`。  
 `AGENTS.md` + `cliff.toml` + `CHANGELOG.md`：AI/贡献者约定、变更日志生成与版本记录。  
 `.github/workflows/`：`ci.yml` 门禁、`build.yml` 五端手动构建、`release.yml` tag 发版。
 
