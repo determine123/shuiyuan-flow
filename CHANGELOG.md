@@ -2,9 +2,13 @@
 
 源流 · Shuiyuan Flow 的版本变更记录。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，提交信息遵循 Conventional Commits，可由 `git cliff` 按 `cliff.toml` 生成（见 [发版流程](docs/release.md)）。
 
-版本号取自 `pubspec.yaml`（`0.2.0+2`），Git tag 使用 `vX.Y.Z`。
+版本号取自 `pubspec.yaml`（`0.3.0+3`），Git tag 使用 `vX.Y.Z`。
 
 ## [Unreleased]
+
+- 暂无。
+
+## [0.3.0] - 2026-12-25
 
 ### 🌟 新功能
 

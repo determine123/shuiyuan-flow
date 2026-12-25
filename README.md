@@ -77,7 +77,7 @@ node server.mjs
 
 ## 获取与体验
 
-当前 GitHub 交付为源码，尚未发布 GitHub Release 安装附件。可以按下方命令运行离线演示；源码包含五端工程，不代表五端安装包均已完成。不要使用 fluxdo 的安装包或 AltStore 源安装源流，它们属于不同项目。
+最新 `v0.3.0` 已通过 GitHub Release 发布 Android arm64 安装包：在 [Releases 页面](https://github.com/determine123/shuiyuan-flow/releases) 下载 `shuiyuan-flow-v0.3.0-arm64.apk` 即可侧载安装（离线演示模式，数据均为虚构；当前为 **debug 签名**，正式商店签名待补）。源码包含五端工程，不代表五端安装包均已完成。不要使用 fluxdo 的安装包或 AltStore 源安装源流，它们属于不同项目。
 
 在正式 Android APK 交付前，临时体验可用 `web/` 客户端：本地起服务后同一 Wi-Fi 访问，或将其发布为在线分享链接，手机浏览器打开即可「添加到主屏幕」。在线链接通过托管发布生成，不随本仓库源码固定，以实际分享到的地址为准。
 

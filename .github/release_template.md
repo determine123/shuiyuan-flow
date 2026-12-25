@@ -21,6 +21,13 @@
 - Web 同源代理与 PWA 客户端 v1.3.0：白名单转发、并发授权握手、图片代理、20 次/60 秒限流与 `X-RateLimit-*` / 429 `Retry-After` 响应头、凭据隔离缓存与陈旧值回退、静态资源与 JSON 压缩、内容字号、多图灯箱与断开撤销。
 - Android 原生启动屏、Edge-to-edge 系统栏、预测式返回与安全区适配。
 
+### 快速体验
+
+1. 在 Release 附件下载 `shuiyuan-flow-vVERSION-arm64.apk`（arm64-v8a，Android 7.0+，minSdk 24 / targetSdk 36）。
+2. 允许安装未知来源应用后侧载安装；当前为离线演示模式，内容均为虚构数据。
+3. 如需真实社区账号登录，需站方书面许可与 User API 配置（默认不在离线演示中启用）。
+4. 本版本为 **debug 签名**，不是商店正式发行签名；升级安装需保持同一签名。
+
 完整变更见 [CHANGELOG.md](https://github.com/determine123/shuiyuan-flow/blob/main/CHANGELOG.md)，契约见 [MVP 规划](https://github.com/determine123/shuiyuan-flow/blob/main/docs/MVP_PLAN.md)。
 
 ### 验证状态
