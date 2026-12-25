@@ -185,7 +185,7 @@ class _HomePageState extends State<HomePage> {
   String? tag;
   String query = '';
   Topic? _inlineTopic;
-  int _sortMode = 0; // 0 最新活跃 / 1 回复最多 / 2 浏览最多
+  int _sortMode = 0; // 0 最新活跃 / 1 回复最多 / 2 浏览最多 / 3 最新发布
   final search = TextEditingController();
   final FocusNode _searchFocus = FocusNode(debugLabel: 'home-search');
   Timer? debounce;
@@ -233,11 +233,24 @@ class _HomePageState extends State<HomePage> {
     _syncHistory();
   }
 
+  bool _loadedNewest = false;
+
+  void _selectSort(int value) {
+    if (value == _sortMode) return;
+    final remote = value == 3 || _sortMode == 3;
+    if (_feedController.hasClients) _feedController.jumpTo(0);
+    setState(() => _sortMode = value);
+    if (remote) _load();
+  }
+
   Future<void> _load({bool more = false}) async {
+    if (query.isNotEmpty && _sortMode == 3) _sortMode = 0;
+    final newest = _sortMode == 3;
     if (more && (loading || loadingMore || !hasMore)) return;
     final token = more ? generation : ++generation;
     final source = repository;
     final changed =
+        newest != _loadedNewest ||
         query != _loadedQuery ||
         categoryId != _loadedCategory ||
         tag != _loadedTag;
@@ -262,6 +275,7 @@ class _HomePageState extends State<HomePage> {
       final nextPage = more ? page + 1 : 0;
       final result = await source.topics(
         page: nextPage,
+        newest: newest,
         categoryId: categoryId,
         query: query,
         tag: tag,
@@ -273,16 +287,16 @@ class _HomePageState extends State<HomePage> {
         categories = cats;
         tags = siteTags;
         page = nextPage;
+        _loadedNewest = newest;
         _loadedQuery = query;
         _loadedCategory = categoryId;
         _loadedTag = tag;
         hasMore = result.isNotEmpty;
-        topics = more
-            ? [
-                ...topics,
-                ...result.where((e) => !topics.any((t) => t.id == e.id)),
-              ]
-            : result;
+        final ids = <int>{};
+        topics = [
+          if (more) ...topics,
+          ...result,
+        ].where((topic) => ids.add(topic.id)).toList();
         loading = false;
         loadingMore = false;
       });
@@ -563,6 +577,8 @@ class _HomePageState extends State<HomePage> {
       result.sort((a, b) => b.replies.compareTo(a.replies));
     } else if (_sortMode == 2) {
       result.sort((a, b) => b.views.compareTo(a.views));
+    } else if (_sortMode == 3) {
+      result.sort(Topic.newestFirst);
     }
     return result;
   }
@@ -1041,7 +1057,7 @@ class _HomePageState extends State<HomePage> {
     final wide = width >= AppBreakpoints.wideShell;
     final compactCards = inlineMode || widget.state.compactFeed;
     final sorted = _displayTopics;
-    final sortLabels = const ['最新活跃', '回复最多', '浏览最多'];
+    final sortLabels = const ['最新活跃', '回复最多', '浏览最多', '最新发布'];
     return Column(
       children: [
         if (!wide)
@@ -1102,10 +1118,11 @@ class _HomePageState extends State<HomePage> {
               PopupMenuButton<int>(
                 tooltip: '信息流排序',
                 initialValue: _sortMode,
-                onSelected: (value) => setState(() => _sortMode = value),
+                onSelected: _selectSort,
                 itemBuilder: (_) => [
                   for (var i = 0; i < sortLabels.length; i++)
-                    PopupMenuItem(value: i, child: Text(sortLabels[i])),
+                    if (i != 3 || query.isEmpty)
+                      PopupMenuItem(value: i, child: Text(sortLabels[i])),
                 ],
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
@@ -1273,6 +1290,13 @@ class _HomePageState extends State<HomePage> {
                                 selected: _inlineTopic?.id == t.id,
                               ),
                             ),
+                            if (!hasMore && topics.isNotEmpty)
+                              Center(child: TextButton.icon(
+                                onPressed: () => _feedController.animateTo(0,
+                                  duration: const Duration(milliseconds: 300), curve: Curves.easeOut),
+                                icon: const Icon(Icons.vertical_align_top),
+                                label: const Text('已到底 · 回到顶部'),
+                              )),
                             if (hasMore && topics.isNotEmpty)
                               Padding(
                                 padding: const EdgeInsets.only(top: 8),
@@ -1293,7 +1317,7 @@ class _HomePageState extends State<HomePage> {
                                             Icons.expand_more_rounded,
                                             size: 20,
                                           ),
-                                    label: Text(loadingMore ? '正在加载…' : '加载更多'),
+                                    label: Text(loadingMore ? '正在加载…' : error != null ? '重试加载' : '加载更多'),
                                   ),
                                 ),
                               ),
@@ -1400,6 +1424,7 @@ class _HomePageState extends State<HomePage> {
       TopicCard(
         state: widget.state,
         topic: t,
+        showCreatedAt: _sortMode == 3,
         category: category(t.categoryId),
         compact: compact,
         selected: selected,
@@ -1580,7 +1605,9 @@ class TopicCard extends StatefulWidget {
   final VoidCallback onTap;
   final bool compact;
   final bool selected;
+  final bool showCreatedAt;
   const TopicCard({
+    this.showCreatedAt = false,
     super.key,
     required this.state,
     required this.topic,
@@ -1612,7 +1639,7 @@ class _TopicCardState extends State<TopicCard> {
       final initial = seed.isEmpty ? '源' : seed.characters.first.toUpperCase();
       final bookmarked = state.isBookmarked(topic);
       final excerpt = topic.excerpt.trim();
-      final time = formatRelativeTime(topic.lastPostedAt ?? topic.createdAt);
+      final time = formatRelativeTime(widget.showCreatedAt ? topic.createdAt : topic.lastPostedAt ?? topic.createdAt);
       final baseSide = scheme.outlineVariant.withValues(
         alpha: dark ? 0.55 : 0.7,
       );
@@ -3878,7 +3905,7 @@ class SettingsPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '版本 0.3.3 · 非官方客户端\nAndroid / iOS / Windows / macOS / Linux',
+                  '版本 0.3.4 · 非官方客户端\nAndroid / iOS / Windows / macOS / Linux',
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 10),
@@ -3912,7 +3939,7 @@ class SettingsPage extends StatelessWidget {
                       onPressed: () => showLicensePage(
                         context: context,
                         applicationName: '源流 · Shuiyuan Flow',
-                        applicationVersion: '0.3.3',
+                        applicationVersion: '0.3.4',
                       ),
                       child: const Text('开源许可证'),
                     ),
@@ -4739,7 +4766,7 @@ class _ProfilePageState extends State<ProfilePage> {
             onTap: () => showLicensePage(
               context: context,
               applicationName: '源流 · Shuiyuan Flow',
-              applicationVersion: '0.3.3',
+              applicationVersion: '0.3.4',
             ),
           ),
         ],

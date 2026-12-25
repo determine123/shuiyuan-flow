@@ -18,6 +18,7 @@ class CountingRepository extends DemoRepository {
     int? categoryId,
     String query = '',
     String? tag,
+    bool newest = false,
   }) {
     calls++;
     return super.topics(

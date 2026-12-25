@@ -1,7 +1,7 @@
 name: shuiyuan_flow
 description: 源流 · 上海交通大学水源社区非官方跨平台客户端
 publish_to: none
-version: 0.3.3+6
+version: 0.3.4+7
 environment:
   sdk: ^3.13.0
 dependencies:

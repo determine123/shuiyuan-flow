@@ -19,6 +19,7 @@ class _GatedRepo extends DemoRepository {
     int? categoryId,
     String query = '',
     String? tag,
+    bool newest = false,
   }) async {
     calls++;
     final pending = gate;
@@ -40,6 +41,7 @@ class _AgedRepo extends DemoRepository {
     int? categoryId,
     String query = '',
     String? tag,
+    bool newest = false,
   }) async {
     if (page > 0 || categoryId != null || tag != null || query.isNotEmpty) {
       return [];

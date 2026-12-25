@@ -13,6 +13,15 @@ class ForumCategory {
 }
 
 class Topic {
+  static int newestFirst(Topic a, Topic b) {
+    final left = a.createdAt;
+    final right = b.createdAt;
+    if (left == null && right != null) return 1;
+    if (right == null && left != null) return -1;
+    final order = right?.compareTo(left!) ?? 0;
+    return order == 0 ? b.id.compareTo(a.id) : order;
+  }
+
   final int id;
   final String title;
   final int categoryId;

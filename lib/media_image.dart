@@ -1,4 +1,7 @@
 import 'dart:collection';
+
+import 'package:pointycastle/digests/sha256.dart';
+
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -32,24 +35,22 @@ class MediaAuth {
   static const MediaAuth none = MediaAuth();
 
   bool get hasCredentials =>
-      apiKey != null && apiKey!.isNotEmpty && clientId != null && clientId!.isNotEmpty;
+      apiKey != null &&
+      apiKey!.isNotEmpty &&
+      clientId != null &&
+      clientId!.isNotEmpty;
 
   /// 判断目标地址是否是我方同源代理（`<proxy>/api/media`）。
-  ///
-  /// 代理地址可能与 [proxy] 的写法略有差异（例如局域网 IP 变化后缓存里的旧地址），
-  /// 只要路径是 `/api/media` 就按代理请求处理，确保凭据头不会漏发。
   bool isProxyUrl(String url) {
     final uri = Uri.tryParse(url);
-    if (uri == null || !uri.hasScheme) return false;
-    if (uri.path != '/api/media') return false;
     final base = proxy;
-    if (base != null &&
+    return base != null &&
+        uri != null &&
+        uri.path == '/api/media' &&
+        uri.host.isNotEmpty &&
         uri.host == base.host &&
         uri.port == base.port &&
-        (base.scheme.isEmpty || uri.scheme == base.scheme)) {
-      return true;
-    }
-    return uri.queryParameters.containsKey('url');
+        uri.scheme == base.scheme;
   }
 
   /// 组装给站内直连请求的凭据头（Discourse User API 标准头）。
@@ -69,12 +70,18 @@ class MediaAuth {
   };
 
   /// 按请求目标选择凭据头：代理用 `X-Shuiyuan-*`，直连水源用 `User-Api-*`。
-  Map<String, String> credentialHeadersFor(String url) =>
-      isProxyUrl(url) ? proxyCredentialHeaders() : siteCredentialHeaders();
+  Map<String, String> credentialHeadersFor(String url) => isProxyUrl(url)
+      ? proxyCredentialHeaders()
+      : isCommunityMediaUrl(url)
+      ? siteCredentialHeaders()
+      : {};
 
   /// 两个配置是否等价（用于缓存键与变更判断）。
-  String get signature =>
-      '${proxy?.toString() ?? ''}|${apiKey ?? ''}|${clientId ?? ''}';
+  String get signature => base64Encode(
+    SHA256Digest().process(
+      utf8.encode(jsonEncode([proxy?.toString(), apiKey, clientId])),
+    ),
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -85,12 +92,17 @@ class MediaAuth {
 }
 
 /// 判断 URL 是否指向水源站内资源（简化实现，不依赖 `forum_html.dart`）。
-bool isCommunityMediaUrl(String url, {String origin = 'https://shuiyuan.sjtu.edu.cn'}) {
+bool isCommunityMediaUrl(
+  String url, {
+  String origin = 'https://shuiyuan.sjtu.edu.cn',
+}) {
   final uri = Uri.tryParse(url);
   if (uri == null || !uri.hasScheme) return false;
   final base = Uri.tryParse(origin);
   if (base == null) return false;
-  return uri.scheme == base.scheme && uri.host == base.host;
+  return uri.scheme == base.scheme &&
+      uri.host == base.host &&
+      uri.port == base.port;
 }
 
 /// 站内图片请求错误：附带友好的中文提示与是否可重试。
@@ -98,7 +110,11 @@ class MediaLoadException implements Exception {
   final String message;
   final bool retryable;
   final int? statusCode;
-  const MediaLoadException(this.message, {this.retryable = true, this.statusCode});
+  const MediaLoadException(
+    this.message, {
+    this.retryable = true,
+    this.statusCode,
+  });
 
   @override
   String toString() => message;
@@ -131,7 +147,16 @@ class CommunityImageLoader {
     _inflight.clear();
   }
 
-  static String _cacheKey(String url, MediaAuth auth) => '$url#${auth.signature}';
+  static String _cacheKey(String url, MediaAuth auth) =>
+      '$url#${auth.signature}';
+
+  static void _discard(String url, MediaAuth auth, Uint8List bytes) {
+    final key = _cacheKey(url, auth);
+    if (identical(_cache[key], bytes)) {
+      _cache.remove(key);
+      _cacheBytes -= bytes.length;
+    }
+  }
 
   static void _remember(String key, Uint8List bytes) {
     if (bytes.length > _maxCacheBytes) return;
@@ -155,14 +180,42 @@ class CommunityImageLoader {
     }
     final pending = _inflight[key];
     if (pending != null) return pending;
-    final future = _fetch(url, auth).then((bytes) {
-      _remember(key, bytes);
-      return bytes;
-    }).whenComplete(() {
-      _inflight.remove(key);
-    });
+    final future = _fetch(url, auth)
+        .then((bytes) {
+          _remember(key, bytes);
+          return bytes;
+        })
+        .whenComplete(() {
+          _inflight.remove(key);
+        });
     _inflight[key] = future;
     return future;
+  }
+
+  // 每次跳转重新判断来源，避免将自定义凭据转发给 CDN。
+  static Future<http.Response> _request(
+    Uri uri,
+    Map<String, String> headers,
+  ) async {
+    final origin = uri.origin;
+    for (var count = 0; count <= 5; count++) {
+      final request = http.Request('GET', uri)..followRedirects = false;
+      request.headers.addAll(headers);
+      final result = await _client.send(request);
+      final location = result.headers['location'];
+      if (location == null ||
+          !const [301, 302, 303, 307, 308].contains(result.statusCode)) {
+        return http.Response.fromStream(result);
+      }
+      await result.stream.drain<void>();
+      uri = uri.resolve(location);
+      if (uri.scheme != 'https' &&
+          (uri.scheme != 'http' || uri.origin != origin)) {
+        throw const MediaLoadException('图片跳转地址无效。');
+      }
+      if (uri.origin != origin) headers = {'Accept': headers['Accept']!};
+    }
+    throw const MediaLoadException('图片重定向次数过多。');
   }
 
   static Future<Uint8List> _fetch(String url, MediaAuth auth) async {
@@ -174,32 +227,49 @@ class CommunityImageLoader {
     final community = proxyUrl || isCommunityMediaUrl(url);
     final headers = <String, String>{
       'Accept': 'image/avif,image/webp,image/*,*/*;q=0.8',
-      'User-Agent': 'ShuiyuanFlow/0.3.3',
+      'User-Agent': 'ShuiyuanFlow/0.3.4',
       if (community) ...auth.credentialHeadersFor(url),
     };
     http.Response response;
     try {
-      response = await _client
-          .get(uri, headers: headers)
-          .timeout(const Duration(seconds: 20));
+      response = await _request(
+        uri,
+        headers,
+      ).timeout(const Duration(seconds: 20));
+    } on MediaLoadException {
+      rethrow;
     } catch (_) {
       throw const MediaLoadException('图片加载失败，请检查网络后重试。');
     }
     if (response.statusCode != 200) {
-      throw _errorFor(response, community: community);
+      throw _errorFor(
+        response,
+        community: community,
+        authenticated: auth.hasCredentials,
+      );
     }
     final type = response.headers['content-type']?.toLowerCase() ?? '';
     if (type.isNotEmpty && !type.startsWith('image/')) {
       throw const MediaLoadException('目标不是图片资源。', retryable: false);
     }
+    if (response.bodyBytes.isEmpty)
+      throw const MediaLoadException('图片内容为空，请重试。');
     return response.bodyBytes;
   }
 
   static MediaLoadException _errorFor(
     http.Response response, {
     required bool community,
+    required bool authenticated,
   }) {
     final status = response.statusCode;
+    if (status == 403 && community && authenticated) {
+      return const MediaLoadException(
+        '当前账号权限不足，无法查看这张图片。',
+        statusCode: 403,
+        retryable: false,
+      );
+    }
     if (status == 401 || status == 403) {
       return MediaLoadException(
         community ? '图片需要登录后才能查看，请重新授权。' : '图片访问被拒绝（HTTP $status）。',
@@ -208,7 +278,11 @@ class CommunityImageLoader {
       );
     }
     if (status == 404) {
-      return const MediaLoadException('图片不存在或已被删除。', retryable: false, statusCode: 404);
+      return const MediaLoadException(
+        '图片不存在或已被删除。',
+        retryable: false,
+        statusCode: 404,
+      );
     }
     if (status == 429) {
       return const MediaLoadException('图片加载过于频繁，请稍后重试。', statusCode: 429);
@@ -220,7 +294,10 @@ class CommunityImageLoader {
     try {
       final data = jsonDecode(utf8.decode(response.bodyBytes));
       if (data is Map && data['error'] is String) {
-        return MediaLoadException('${data['error']}（HTTP $status）', statusCode: status);
+        return MediaLoadException(
+          '${data['error']}（HTTP $status）',
+          statusCode: status,
+        );
       }
     } catch (_) {
       // 非 JSON：使用通用错误。
@@ -274,8 +351,13 @@ class CommunityImageProvider extends ImageProvider<CommunityImageProvider> {
 
   Future<ui.Codec> _loadAsync(ImageDecoderCallback decode) async {
     final bytes = await CommunityImageLoader.load(url, auth);
-    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-    return decode(buffer);
+    try {
+      final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+      return await decode(buffer);
+    } catch (_) {
+      CommunityImageLoader._discard(url, auth, bytes);
+      throw const MediaLoadException('图片损坏或格式不受支持。');
+    }
   }
 
   @override
@@ -313,7 +395,10 @@ class CommunityWidgetFactory extends WidgetFactory {
   final MediaAuth auth;
   final String origin;
 
-  CommunityWidgetFactory({this.auth = MediaAuth.none, this.origin = 'https://shuiyuan.sjtu.edu.cn'});
+  CommunityWidgetFactory({
+    this.auth = MediaAuth.none,
+    this.origin = 'https://shuiyuan.sjtu.edu.cn',
+  });
 
   @override
   ImageProvider? imageProviderFromNetwork(String url) {
@@ -412,7 +497,11 @@ class _DefaultMediaError extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.broken_image_outlined, size: 18, color: scheme.onSurfaceVariant),
+            Icon(
+              Icons.broken_image_outlined,
+              size: 18,
+              color: scheme.onSurfaceVariant,
+            ),
             const SizedBox(width: 8),
             Flexible(
               child: Text(

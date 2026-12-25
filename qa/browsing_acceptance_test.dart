@@ -19,6 +19,7 @@ class RaceFixture extends BrowsingFixture {
     int? categoryId,
     String query = '',
     String? tag,
+    bool newest = false,
   }) {
     if (query.isEmpty) {
       return super.topics(

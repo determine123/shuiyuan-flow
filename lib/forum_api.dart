@@ -32,6 +32,7 @@ abstract class ForumRepository {
     int? categoryId,
     String query = '',
     String? tag,
+    bool newest = false,
   });
 
   /// 读取话题；[postNumber] 非空时请求 `/t/<id>/<postNumber>.json`，
@@ -84,6 +85,7 @@ class DiscourseRepository implements ForumRepository {
   DateTime? _siteAttemptedAt;
 
   /// feed 键 -> 上一页返回的 more_topics_url（Dela：分页原样回传）。
+  final Map<String, Object> _requests = {};
   final Map<String, String> _nextPage = {};
 
   DiscourseRepository({
@@ -152,7 +154,7 @@ class DiscourseRepository implements ForumRepository {
         : origin.resolve(target);
     final headers = <String, String>{
       'Accept': 'application/json',
-      'User-Agent': 'ShuiyuanFlow/0.3.3',
+      'User-Agent': 'ShuiyuanFlow/0.3.4',
       if (proxy != null) ...{
         'X-Shuiyuan-Key': apiKey,
         'X-Shuiyuan-Client-Id': clientId,
@@ -371,15 +373,19 @@ class DiscourseRepository implements ForumRepository {
     int? categoryId,
     String query = '',
     String? tag,
+    bool newest = false,
   }) async {
     final tagName = tag?.trim();
     final searching = query.trim().isNotEmpty;
     // 搜索优先：输入关键词时忽略标签筛选，与 Web 端切换搜索即退出标签流一致。
     final tagOnly = !searching && tagName != null && tagName.isNotEmpty;
-    final key = _feedKey(categoryId, query, tagOnly ? tagName : null);
+    final byCreation = newest && !searching;
+    final key = '$byCreation|${_feedKey(categoryId, query, tagOnly ? tagName : null)}';
     // 翻页时改用站点返回的 more_topics_url（Dela 实测 latest.json?page=N 无效）。
     final morePath = page > 0 ? _nextPage[key] : null;
     if (page > 0 && morePath == null) return <Topic>[];
+    final ticket = Object();
+    _requests[key] = ticket;
     await _loadSiteStructure();
 
     String path;
@@ -404,7 +410,15 @@ class DiscourseRepository implements ForumRepository {
       // Dela 实测分类端点是 /c/<slug>/<id>.json。
       path = '/c/${_categoryRoute(categoryId)}/$categoryId.json';
     }
+    if (byCreation) {
+      final params = Uri(query: rawQuery).queryParametersAll;
+      rawQuery = Uri(queryParameters: {
+        ...params, 'order': 'created', 'ascending': 'false',
+      }).query;
+    }
     final j = await _request(path, query: q, rawQuery: rawQuery);
+    if (!identical(_requests[key], ticket)) return [];
+    _requests.remove(key);
     final topics = _mapTopics(
       j,
       searching: searching || morePath != null && path == '/search.json',
@@ -431,7 +445,7 @@ class DiscourseRepository implements ForumRepository {
     } else {
       next = _normalizeMoreUrl((j['topic_list'] as Map?)?['more_topics_url']);
     }
-    if (next == null) {
+    if (next == null || next == morePath) {
       _nextPage.remove(key);
     } else {
       _nextPage[key] = next;
@@ -711,10 +725,11 @@ class DemoRepository implements ForumRepository {
     int? categoryId,
     String query = '',
     String? tag,
+    bool newest = false,
   }) async {
     if (page > 0) return [];
     final needle = query.toLowerCase();
-    return demoTopics
+    final filtered = demoTopics
         .where(
           (t) =>
               (categoryId == null || t.categoryId == categoryId) &&
@@ -724,6 +739,8 @@ class DemoRepository implements ForumRepository {
                   t.tags.any((item) => item.toLowerCase().contains(needle))),
         )
         .toList();
+    if (newest) filtered.sort(Topic.newestFirst);
+    return filtered;
   }
 
   @override

@@ -1,4 +1,7 @@
 import 'dart:convert';
+
+import 'package:shuiyuan_flow/models.dart';
+
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -28,7 +31,69 @@ void main() {
     });
   });
 
+  test('最新发布按创建时间排序，旧帖新回复不置顶，未知日期排末尾', () {
+    final topics = [
+      Topic.fromJson({'id': 9}),
+      Topic.fromJson({
+        'id': 1,
+        'created_at': '2025-01-01',
+        'last_posted_at': '2026-01-01',
+      }),
+      Topic.fromJson({'id': 2, 'created_at': '2025-02-01'}),
+    ]..sort(Topic.newestFirst);
+    expect(topics.map((t) => t.id), [2, 1, 9]);
+  });
+
   group('CommunityImageLoader', () {
+    const url = 'https://shuiyuan.sjtu.edu.cn/uploads/test.png';
+    const auth = MediaAuth(apiKey: 'secret', clientId: 'client');
+
+    test('跨域跳转到外部图片时移除凭据', () async {
+      final seen = <http.Request>[];
+      CommunityImageLoader.debugSetClient(
+        MockClient((request) async {
+          seen.add(request);
+          if (seen.length == 1) {
+            return http.Response(
+              '',
+              302,
+              headers: {'location': 'https://cdn.example.org/api/media?url=x'},
+            );
+          }
+          return http.Response.bytes([1], 200);
+        }),
+      );
+      await CommunityImageLoader.load(url, auth);
+      expect(seen.first.followRedirects, isFalse);
+      expect(seen.first.headers['User-Api-Key'], 'secret');
+      expect(seen.last.headers.values, isNot(contains('secret')));
+      expect(auth.credentialHeadersFor(seen.last.url.toString()), isEmpty);
+    });
+
+    test('已授权的 403 提示权限不足，空响应不影响下一次重试', () async {
+      var calls = 0;
+      CommunityImageLoader.debugSetClient(
+        MockClient((request) async {
+          calls++;
+          if (calls == 1) return http.Response('', 403);
+          return http.Response.bytes(calls == 2 ? [] : [1], 200);
+        }),
+      );
+      for (final hint in ['权限不足', '内容为空']) {
+        await expectLater(
+          CommunityImageLoader.load(url, auth),
+          throwsA(
+            isA<MediaLoadException>().having(
+              (e) => e.message,
+              '提示',
+              contains(hint),
+            ),
+          ),
+        );
+      }
+      expect(await CommunityImageLoader.load(url, auth), [1]);
+    });
+
     test('请求站内图片时携带 User API 凭据', () async {
       final requests = <http.BaseRequest>[];
       http.Response? response;
@@ -110,10 +175,19 @@ void main() {
 
     test('isProxyUrl 只匹配同主机同端口的 /api/media', () {
       final auth = MediaAuth(proxy: Uri.parse('http://192.168.1.5:4173'));
-      expect(auth.isProxyUrl('http://192.168.1.5:4173/api/media?url=x'), isTrue);
-      // 局域网 IP 变化后，带 url= 查询串的 /api/media 仍视为代理图片（避免漏发凭据）。
-      expect(auth.isProxyUrl('http://192.168.1.9:4173/api/media?url=x'), isTrue);
-      expect(auth.isProxyUrl('http://192.168.1.5:4173/api/discourse/latest.json'), isFalse);
+      expect(
+        auth.isProxyUrl('http://192.168.1.5:4173/api/media?url=x'),
+        isTrue,
+      );
+      // 旧地址不再接收当前凭据。
+      expect(
+        auth.isProxyUrl('http://192.168.1.9:4173/api/media?url=x'),
+        isFalse,
+      );
+      expect(
+        auth.isProxyUrl('http://192.168.1.5:4173/api/discourse/latest.json'),
+        isFalse,
+      );
       expect(
         auth.isProxyUrl('https://shuiyuan.sjtu.edu.cn/uploads/a.png'),
         isFalse,
@@ -334,10 +408,71 @@ void main() {
 
 /// 1×1 透明 PNG。
 const List<int> _tinyPng = [
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
-  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
-  0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
-  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x08,
+  0x06,
+  0x00,
+  0x00,
+  0x00,
+  0x1F,
+  0x15,
+  0xC4,
+  0x89,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x44,
+  0x41,
+  0x54,
+  0x78,
+  0x9C,
+  0x63,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x05,
+  0x00,
+  0x01,
+  0x0D,
+  0x0A,
+  0x2D,
+  0xB4,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x49,
+  0x45,
+  0x4E,
+  0x44,
+  0xAE,
+  0x42,
+  0x60,
+  0x82,
 ];

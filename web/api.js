@@ -331,6 +331,9 @@ export async function listTopics({ feed = { kind: 'latest' }, moreUrl = null, pa
   if (!store.isLive) {
     const pageSize = 6;
     let items = DEMO_TOPICS;
+    if (feed.kind === 'newest') {
+      items = [...items].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    }
     if (feed.kind === 'category') items = items.filter((t) => t.categoryId === feed.categoryId);
     if (feed.kind === 'search') {
       const q = feed.query.trim().toLowerCase();
@@ -348,6 +351,17 @@ export async function listTopics({ feed = { kind: 'latest' }, moreUrl = null, pa
   if (feed.kind === 'search') {
     const q = encodeURIComponent(feed.query.trim());
     return mapTopicList(await discourse(`/search.json?q=${q}&page=${page + 1}`));
+  }
+  if (feed.kind === 'newest') {
+    const url = new URL(moreUrl || '/latest.json', SHUIYUAN_ORIGIN);
+    if (url.origin !== SHUIYUAN_ORIGIN || !['/latest', '/latest.json'].includes(url.pathname)) {
+      throw new ApiError('新帖分页地址无效。');
+    }
+    url.searchParams.set('order', 'created');
+    url.searchParams.set('ascending', 'false');
+    const result = mapTopicList(await discourse('/latest.json' + url.search));
+    if (result.moreUrl === moreUrl) result.moreUrl = null;
+    return result;
   }
   if (moreUrl) {
     const parsed = new URL(moreUrl, SHUIYUAN_ORIGIN);

@@ -1,4 +1,4 @@
-const CACHE = 'shuiyuan-flow-shell-v3';
+const CACHE = 'shuiyuan-flow-shell-v4';
 const SHELL = [
   '/', '/index.html', '/styles.css', '/app.js', '/api.js', '/data.js',
   '/icon.svg', '/manifest.webmanifest',

@@ -12,6 +12,7 @@ class BrowsingFixture extends DemoRepository {
     int? categoryId,
     String query = '',
     String? tag,
+    bool newest = false,
   }) async {
     if (fail) throw const ForumException('合成网络错误，请重试');
     if (page > 0) return [];

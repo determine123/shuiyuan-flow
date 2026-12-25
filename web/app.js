@@ -174,7 +174,7 @@ function topicCardHtml(topic) {
         ${topic.tags.slice(0, 2).map((tag) => `<span class="tag-pill"><i class="cat-dot" style="background:${tagColor(tag)}"></i>${esc(tag)}</span>`).join('')}
         <span class="meta-right">
           <span class="meta-item" title="回复">${icon('chat')}${formatCount(Math.max(topic.postsCount - 1, 0))}</span>
-          <span>${formatDate(topic.lastPostedAt || topic.createdAt)}</span>
+          <span>${formatDate(ui.feed.kind === 'newest' ? topic.createdAt : topic.lastPostedAt || topic.createdAt)}</span>
         </span>
       </div>
     </div>
@@ -230,6 +230,7 @@ function renderRail() {
 function chipsHtml() {
   return [
     `<button class="chip ${ui.categoryId === null && ui.feed.kind === 'latest' ? 'active' : ''}" data-action="select-category" data-id="">全部话题</button>`,
+    `<button class="chip ${ui.feed.kind === 'newest' ? 'active' : ''}" data-action="select-newest">最新发布</button>`,
     `<button class="chip ${ui.feed.kind === 'featured' ? 'active' : ''}" data-action="select-featured">精品</button>`,
     ...ui.structure.categories.map((c) => `<button class="chip ${ui.categoryId === c.id ? 'active' : ''}" data-action="select-category" data-id="${c.id}"><i class="dot" style="background:#${esc(c.color)}"></i>${esc(c.name)}</button>`),
   ].join('');
@@ -258,7 +259,7 @@ async function loadFeed({ more = false, silent = false } = {}) {
     const result = await listTopics({
       feed: ui.feed,
       moreUrl: more ? ui.moreUrl : null,
-      page: more ? ui.page : 0,
+      page: more ? ui.page + 1 : 0,
     });
     if (token !== ui.generation) return;
     ui.topics = more
@@ -334,6 +335,11 @@ function syncFeedTools() {
 
 /** 从任意入口切换/重置 Feed 条件：必要时先切回发现页，再同步工具条。 */
 function applyFeedChange({ top = true } = {}) {
+  ui.generation++;
+  ui.loading = ui.loadingMore = false;
+  ui.topics = [];
+  ui.moreUrl = null;
+  ui.page = 0;
   if (ui.tab !== 'feed') {
     saveScroll(ui.tab);
     ui.tab = 'feed';
@@ -945,6 +951,13 @@ document.getElementById('app').addEventListener('click', async (event) => {
       ui.categoryId = id ? Number(id) : null;
       ui.query = '';
       ui.feed = ui.categoryId ? { kind: 'category', categoryId: ui.categoryId } : { kind: 'latest' };
+      applyFeedChange();
+      loadFeed();
+      break;
+    case 'select-newest':
+      ui.categoryId = null;
+      ui.query = '';
+      ui.feed = { kind: 'newest' };
       applyFeedChange();
       loadFeed();
       break;

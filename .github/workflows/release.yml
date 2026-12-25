@@ -66,13 +66,17 @@ jobs:
           mkdir -p release-asset
           cp "$APK" "release-asset/$ASSET"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG 已存在，仅上传附件"
+            # 保留已校验的侧载包，避免重新签名导致官网校验值失效。
+            if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fxq "$ASSET"; then
+              echo "已发布 $ASSET，保留原附件"
+              exit 0
+            fi
           else
             PRERELEASE=""
             if [[ "$TAG" == *-* ]]; then PRERELEASE="--prerelease"; fi
             gh release create "$TAG" --title "源流 $TAG" --notes-file release-notes.md $PRERELEASE
           fi
-          gh release upload "$TAG" "release-asset/$ASSET" --clobber
+          gh release upload "$TAG" "release-asset/$ASSET"
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: shuiyuan-flow-${{ inputs.tag || github.ref_name }}-arm64

@@ -170,6 +170,31 @@ void main() {
     r.close();
   });
 
+  test('最新发布从服务端分页，保留游标并与活跃流隔离', () async {
+    final r = repo((request) async {
+      if (request.url.path == '/site.json') return jsonOk({});
+      expect(request.url.path, '/latest.json');
+      final q = request.url.queryParameters;
+      final newest = q['order'] == 'created';
+      if (newest) expect(q['ascending'], 'false');
+      final second = q.containsKey('cursor');
+      if (second) expect(q['cursor'], newest ? 'new+2' : 'hot');
+      return jsonOk({
+        'topic_list': {
+          'topics': [
+            {'id': (newest ? 10 : 20) + (second ? 1 : 0)},
+          ],
+          if (!second) 'more_topics_url': newest ? '/latest?cursor=new%2B2' : '/latest?cursor=hot',
+        },
+      });
+    });
+    expect((await r.topics(newest: true)).single.id, 10);
+    expect((await r.topics()).single.id, 20);
+    expect((await r.topics(newest: true, page: 1)).single.id, 11);
+    expect((await r.topics(page: 1)).single.id, 21);
+    expect(await r.topics(newest: true, page: 2), isEmpty);
+  });
+
   test('翻页改用 more_topics_url，规整 .json 并拒绝跨站地址', () async {
     final requests = <Uri>[];
     final r = repo((request) async {

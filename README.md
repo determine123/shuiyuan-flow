@@ -21,11 +21,11 @@
 
 ## 下载安装
 
-最新版本 `v0.3.3` · [GitHub Releases](https://github.com/determine123/shuiyuan-flow/releases) · [更新日志](CHANGELOG.md) · [GPL-3.0 开源](LICENSE)
+最新版本 `v0.3.4` · [GitHub Releases](https://github.com/determine123/shuiyuan-flow/releases) · [更新日志](CHANGELOG.md) · [GPL-3.0 开源](LICENSE)
 
 | 平台 | 支持格式与架构 | 状态与获取方式 |
 | --- | --- | --- |
-| Android | APK · arm64-v8a（Android 7.0+，minSdk 24 / targetSdk 36） | **已发布（公开测试）** · 在 [Releases](https://github.com/determine123/shuiyuan-flow/releases/tag/v0.3.3) 下载 `shuiyuan-flow-v0.3.3-arm64.apk`（约 20.1 MiB） |
+| Android | APK · arm64-v8a（Android 7.0+，minSdk 24 / targetSdk 36） | **已发布（公开测试）** · 在 [Releases](https://github.com/determine123/shuiyuan-flow/releases/tag/v0.3.4) 下载 `shuiyuan-flow-v0.3.4-arm64.apk`（约 20.3 MiB） |
 | Windows | 工程源码（Flutter 桌面） | 未发布安装包；Release 编译、原生集成测试与启动曾于 2026-11-07 基线通过，新版界面与桌面对齐改动尚未在真实桌面宿主复跑 |
 | macOS | 工程源码（Flutter 桌面） | 未发布安装包；未在 macOS 宿主验证 |
 | Linux | 工程源码（Flutter 桌面） | 未发布安装包；WSLg 下 Release 编译与原生集成测试通过（2026-11-07 基线），不代表独立 Linux 电脑表现 |
@@ -33,7 +33,7 @@
 | Web / PWA | 现代手机 / 桌面浏览器 | 过渡通道 · `cd web && node server.mjs` → `http://127.0.0.1:4173/`，或 `docker compose up --build` |
 
 > [!IMPORTANT]
-> Android 侧载说明：在 Releases 下载 `shuiyuan-flow-v0.3.3-arm64.apk`（arm64-v8a，21,103,578 字节，SHA-256 `20031543843ad0ac389cc4b4e49acad93a3b499aeec9b99d6175ddc3b80909f3`），允许「安装未知来源应用」后安装。当前为 **debug 签名**（CN=Android Debug），不是商店正式签名，升级安装需保持同一签名；首次打开为离线演示模式，内容均为虚构。
+> Android 侧载说明：在 Releases 下载 `shuiyuan-flow-v0.3.4-arm64.apk`（arm64-v8a，21,234,710 字节，SHA-256 `c59f281cb9d498034e155fe19be3aed19d4fdaf4a9828619bd55b2c882f32907`），允许「安装未知来源应用」后安装。当前为 **debug 签名**（CN=Android Debug），不是商店正式签名，升级安装需保持同一签名；首次打开为离线演示模式，内容均为虚构。
 
 源码包含五端工程，不代表五端安装包均已完成，公开仓库不能视为已提供所有平台安装包。请只从本仓库 Releases 下载；不要使用 fluxdo 的安装包或 AltStore 源安装源流，它们属于不同项目。
 
@@ -101,7 +101,7 @@ node server.mjs
 - **无个人服务器**：没有作者服务器、中转或遥测后端，社区请求直接从设备发往站点；`web/` 的 Node.js 同源代理零第三方依赖，只跑在你自己的机器上。
 - **无数据收集**：无统计 SDK、无埋点、无广告、无内购；浏览记录、收藏、草稿、搜索记录只保存在本机并按账号隔离；私有接口与写操作永不缓存、不跨账号共享。
 - **凭据安全**：不收集 jAccount 密码；User API Key 经 RSA-2048 + nonce + PKCS#1 在本机内存解密，私钥不落盘；凭据保存在系统安全存储；退出账号先向站方撤销密钥。
-- **安装包校验**：`v0.3.3` 附件 `shuiyuan-flow-v0.3.3-arm64.apk`（21,103,578 字节，SHA-256 `20031543843ad0ac389cc4b4e49acad93a3b499aeec9b99d6175ddc3b80909f3`）；`scripts/check-apk.py` 校验 ABI 白名单与引擎架构一致性；发布流程见 [发版流程](docs/release.md)。
+- **安装包校验**：`v0.3.4` 附件 `shuiyuan-flow-v0.3.4-arm64.apk`（21,234,710 字节，SHA-256 `c59f281cb9d498034e155fe19be3aed19d4fdaf4a9828619bd55b2c882f32907`）；`scripts/check-apk.py` 校验 ABI 白名单与引擎架构一致性；发布流程见 [发版流程](docs/release.md)。
 - **合规红线**：未经许可不得联调真实站点，不得把真实帖子镜像到公开仓库或公开数据库；公开配图只使用离线演示的虚构数据。
 
 ## 参与贡献与反馈
@@ -115,19 +115,21 @@ node server.mjs
 
 ## 后续计划
 
-1. **Android 优先**：Android arm64 Release APK 已随 `v0.3.3` 发布（离线演示 + Dela 兼容 RSA 授权配置，需 `--dart-define=COMMUNITY_ACCESS_ENABLED=true` 启用真实模式）；下一步在安卓真机复跑验收用例并做 Profile 采样。
+1. **Android 优先**：Android arm64 Release APK 已随 `v0.3.4` 发布（离线演示 + Dela 兼容 RSA 授权配置，需 `--dart-define=COMMUNITY_ACCESS_ENABLED=true` 启用真实模式）；下一步在安卓真机复跑验收用例并做 Profile 采样。
 2. 在真实桌面窗口（Windows / macOS / Linux）目检宽屏上下文栏、悬停与快捷键，补充 iOS / macOS 宿主验证与可复现构建记录。
 3. 取得社区许可并确认接口配置后，完善浏览器授权回调，开展真实账号读取联调。
 4. 根据接口许可与实际需求逐步评估图片上传、投票、徽章和通知；这些是规划，尚无完成时间承诺。
 
 ## 验证状态
 
+- v0.3.4 全站新帖分页和图片重试已通过本地模拟请求测试。尚未联调真实站点或在安卓真机验证。
+
 - Android：Debug APK 已在 Android 15 模拟器安装、启动及持久化验证；没有真机 Profile 性能结论。
 - Windows：Release 编译、原生集成测试及启动通过（2026-11-07 基线；之后界面刷新与桌面对齐改动尚未在真实桌面宿主复跑）。
 - Linux：Release 编译及原生集成测试通过，环境为 WSLg，不能代表独立 Linux 电脑性能（同为 2026-11-07 基线记录）。
 - iOS / macOS：已含工程，尚未在对应宿主验证。
-- 已知浏览问题已修复并复跑验收：`flutter test qa/browsing_acceptance_test.dart` 7/7 通过（滚动位置保留、搜索错误隔离、320 宽度 200% 字体、横屏长话题等）；`flutter analyze` 0 issues，`flutter test` 146/146 通过（含 Dela 协议对齐、标签流、引用截断与跳楼、媒体地址重写、图片灯箱、内容字号、阅读进度条与「回到顶部」、「我的」页、宽屏上下文栏、键盘快捷键与编辑页 Esc 确认、相对时间格式化、发现流骨架与刷新细进度条、最近搜索、阅读器标题切换与「我」徽标 / 回复标记跳楼、编辑页 Markdown 工具栏与字数统计、圣诞节日主题、消息动态、板块导览、宽屏内嵌阅读、实时 Markdown 预览、紧凑信息流与排序、iOS 平台适配用例）。详见 [浏览体验审计](docs/BROWSING_EXPERIENCE_AUDIT.md) 与 [Dela 协议对齐](docs/DELA_PROTOCOL_ALIGNMENT.md)。2026-12-25 界面视觉刷新与前后端完善（灯箱、字号、限流响应头、并发授权握手、Web 端断开撤销）后复跑同一组门禁结果不变，并离线重新构建 arm64 Release APK（19.9 MB，`check-apk.py --mode release` 为 `PASS`，debug 签名，未在设备安装）；新界面仅用测试环境渲染截图核对排版，灯箱与字号交互仅由 Flutter 测试与无头浏览器脚本验证，未在真机 / 模拟器目检。同日桌面体验对齐（宽屏上下文栏、应用级键盘快捷键、灯箱 ←/→ 与 Esc、搜索键帽与「快捷操作」说明卡）、首页搜索框 Esc 细化（先清空搜索词、再取消焦点）与阅读器阅读进度条 / 「回到顶部」后复跑同一组门禁全部通过（`flutter test` 107/107），并重新离线构建 arm64 Release APK（19.9 MB / 20,839,162 字节，SHA-256 `fb663879079a93e2a2af8513e1dc76efe21dc6bea97ea7e30a3e812b8b8c770e`，`PASS`，debug 签名，未在设备安装）；Windows / Linux 桌面窗口标题与可执行文件信息已静态统一为「源流 · Shuiyuan Flow」（未在桌面宿主编译验证）；桌面快捷键、上下文栏与悬停样式仅由 Flutter 组件测试验证（桌面平台分支用 `debugDefaultTargetPlatformOverride` 模拟），未在真实 Windows / macOS / Linux 窗口目检；`integration_test/desktop_native_test.dart` 已同步新版流程但未在真实桌面宿主实跑。同日前端页面完善（发现流骨架与刷新反馈、最近搜索、阅读器顶栏标题切换与楼层时间 / 徽标 / 回复标记、编辑页 Markdown 工具栏与字数统计）后复跑同一组门禁全部通过（`flutter test` 121/121），并再次离线构建 arm64 Release APK（19.9 MB / 20,905,382 字节，SHA-256 `3fa204a984c8fddfc721a3d9570b72f10b18ad7dfb7ba54b8f9f9cc898ccfb10`，`PASS`，仍为 debug 签名，未在设备安装）；新增交互仅由 Flutter 组件测试验证，未在真机 / 模拟器目检。随后页面继续完善（消息动态与板块导览、宽屏内嵌阅读、编辑页实时 Markdown 预览、紧凑信息流与排序、iOS 平台适配）并重做圣诞节日主题（`lib/christmas.dart` 静态装饰、节日配色与 `ThemeExtension<ShuiyuanSeason>`、应用设置「圣诞节日主题」开关默认开启并持久化 `festive_theme`、发现页节日横幅 / 空状态花环 /「我的」页与宽屏站点概览节日配色）后复跑同一组门禁全部通过（`flutter test` 146/146），并离线重新构建 arm64 Release APK（20.1 MB / 21,103,578 字节，SHA-256 `ec5e96e6cb909d9061b27b2c98a2138a11d78ffd3c1bf01c7c444691835a99a9`，`PASS`，仍为 debug 签名，未在设备安装）；圣诞主题与新增页面仅由 Flutter 组件测试与测试环境渲染截图（文字为占位方块，仅核对布局与装饰）验证，未在真机 / 模拟器或真实桌面窗口目检。随后进行圣诞与五端前端深度融合（iOS 返回图标改用不依赖 `cupertino_icons` 字体包的 Material 尖括号 `Icons.arrow_back_ios_new_rounded`；板块导览增加节日灯串渐变头部与绯红/松绿/暖金/莓果色板；消息动态增加雪花提示卡与松绿提及色），复跑门禁全部通过（全工程 `flutter analyze` 0 issues，`flutter test` 147/147，QA 7/7，`web/` `node --check` 与 `node --test` 10/10），用 `flutter_tester` 加载真实中文字体与 MaterialIcons 输出 20 张多场景截图逐张目检通过（确认 iOS `<` 返回箭头、深浅色板块灯串、设置开关、我的页及经典非圣诞对照均无溢出或缺字），并重新离线构建 arm64 Release APK（20.1 MiB / 21,103,578 字节，SHA-256 `2c9d795ad6a6ac07129306fd78660f2207e2247df1dbcda7958ac55499fa849c`，`check-apk.py` `PASS`，仍为 debug 签名，未在设备安装）；仍未在 Android / iOS / Windows / macOS / Linux 真机或真实桌面窗口目检。
-- 手机 Web / PWA：`web/` 客户端（v1.3.0）与同源后端（v1.3.0）已按 `/api/v1` 契约重构。无头 Edge（Chromium）手机模拟视口 320×568、360×740、390×844、430×932、768×1024 及横屏 667×375、844×390 下实测无横向溢出、输入框统一 16px、热区均 ≥36px；旋转与视口收缩（模拟软键盘）后应用壳跟随可视高度；交互脚本验证搜索防抖保持焦点、输入法组合期间不搜索、返回键先关弹层再关阅读器、Esc 关闭、下拉刷新、深色模式，以及内容字号（标准 / 大 / 特大写入 `--content-scale`）与同帖多图灯箱（上一张 / 下一张循环、页码与说明更新）。`node --test web/test/*.test.mjs` 10/10 通过（含并发授权握手、限流响应头与 429 `Retry-After`、撤销接口经代理透传、用户私有接口 `x-cache: BYPASS`、压缩、ETag 304、HEAD/405、CSP、图标与代理压缩用例）。iOS Safari / Android 真机、真实软键盘、离线安装与真实站点撤销调用尚未实测。
+- 已知浏览问题已修复并复跑验收：`flutter test qa/browsing_acceptance_test.dart` 7/7 通过（滚动位置保留、搜索错误隔离、320 宽度 200% 字体、横屏长话题等）；`flutter analyze` 0 issues，`flutter test` 163/163 通过（含 Dela 协议对齐、标签流、引用截断与跳楼、媒体地址重写、图片灯箱、内容字号、阅读进度条与「回到顶部」、「我的」页、宽屏上下文栏、键盘快捷键与编辑页 Esc 确认、相对时间格式化、发现流骨架与刷新细进度条、最近搜索、阅读器标题切换与「我」徽标 / 回复标记跳楼、编辑页 Markdown 工具栏与字数统计、圣诞节日主题、消息动态、板块导览、宽屏内嵌阅读、实时 Markdown 预览、紧凑信息流与排序、iOS 平台适配用例）。详见 [浏览体验审计](docs/BROWSING_EXPERIENCE_AUDIT.md) 与 [Dela 协议对齐](docs/DELA_PROTOCOL_ALIGNMENT.md)。2026-12-25 界面视觉刷新与前后端完善（灯箱、字号、限流响应头、并发授权握手、Web 端断开撤销）后复跑同一组门禁结果不变，并离线重新构建 arm64 Release APK（19.9 MB，`check-apk.py --mode release` 为 `PASS`，debug 签名，未在设备安装）；新界面仅用测试环境渲染截图核对排版，灯箱与字号交互仅由 Flutter 测试与无头浏览器脚本验证，未在真机 / 模拟器目检。同日桌面体验对齐（宽屏上下文栏、应用级键盘快捷键、灯箱 ←/→ 与 Esc、搜索键帽与「快捷操作」说明卡）、首页搜索框 Esc 细化（先清空搜索词、再取消焦点）与阅读器阅读进度条 / 「回到顶部」后复跑同一组门禁全部通过（`flutter test` 107/107），并重新离线构建 arm64 Release APK（19.9 MB / 20,839,162 字节，SHA-256 `fb663879079a93e2a2af8513e1dc76efe21dc6bea97ea7e30a3e812b8b8c770e`，`PASS`，debug 签名，未在设备安装）；Windows / Linux 桌面窗口标题与可执行文件信息已静态统一为「源流 · Shuiyuan Flow」（未在桌面宿主编译验证）；桌面快捷键、上下文栏与悬停样式仅由 Flutter 组件测试验证（桌面平台分支用 `debugDefaultTargetPlatformOverride` 模拟），未在真实 Windows / macOS / Linux 窗口目检；`integration_test/desktop_native_test.dart` 已同步新版流程但未在真实桌面宿主实跑。同日前端页面完善（发现流骨架与刷新反馈、最近搜索、阅读器顶栏标题切换与楼层时间 / 徽标 / 回复标记、编辑页 Markdown 工具栏与字数统计）后复跑同一组门禁全部通过（`flutter test` 121/121），并再次离线构建 arm64 Release APK（19.9 MB / 20,905,382 字节，SHA-256 `3fa204a984c8fddfc721a3d9570b72f10b18ad7dfb7ba54b8f9f9cc898ccfb10`，`PASS`，仍为 debug 签名，未在设备安装）；新增交互仅由 Flutter 组件测试验证，未在真机 / 模拟器目检。随后页面继续完善（消息动态与板块导览、宽屏内嵌阅读、编辑页实时 Markdown 预览、紧凑信息流与排序、iOS 平台适配）并重做圣诞节日主题（`lib/christmas.dart` 静态装饰、节日配色与 `ThemeExtension<ShuiyuanSeason>`、应用设置「圣诞节日主题」开关默认开启并持久化 `festive_theme`、发现页节日横幅 / 空状态花环 /「我的」页与宽屏站点概览节日配色）后复跑同一组门禁全部通过（`flutter test` 163/163），并离线重新构建 arm64 Release APK（20.1 MB / 21,234,710 字节，SHA-256 `ec5e96e6cb909d9061b27b2c98a2138a11d78ffd3c1bf01c7c444691835a99a9`，`PASS`，仍为 debug 签名，未在设备安装）；圣诞主题与新增页面仅由 Flutter 组件测试与测试环境渲染截图（文字为占位方块，仅核对布局与装饰）验证，未在真机 / 模拟器或真实桌面窗口目检。随后进行圣诞与五端前端深度融合（iOS 返回图标改用不依赖 `cupertino_icons` 字体包的 Material 尖括号 `Icons.arrow_back_ios_new_rounded`；板块导览增加节日灯串渐变头部与绯红/松绿/暖金/莓果色板；消息动态增加雪花提示卡与松绿提及色），复跑门禁全部通过（全工程 `flutter analyze` 0 issues，`flutter test` 147/147，QA 7/7，`web/` `node --check` 与 `node --test` 10/10），用 `flutter_tester` 加载真实中文字体与 MaterialIcons 输出 20 张多场景截图逐张目检通过（确认 iOS `<` 返回箭头、深浅色板块灯串、设置开关、我的页及经典非圣诞对照均无溢出或缺字），并重新离线构建 arm64 Release APK（20.3 MiB / 21,234,710 字节，SHA-256 `2c9d795ad6a6ac07129306fd78660f2207e2247df1dbcda7958ac55499fa849c`，`check-apk.py` `PASS`，仍为 debug 签名，未在设备安装）；仍未在 Android / iOS / Windows / macOS / Linux 真机或真实桌面窗口目检。
+- 手机 Web / PWA：`web/` 客户端（v1.3.0）与同源后端（v1.3.0）已按 `/api/v1` 契约重构。无头 Edge（Chromium）手机模拟视口 320×568、360×740、390×844、430×932、768×1024 及横屏 667×375、844×390 下实测无横向溢出、输入框统一 16px、热区均 ≥36px；旋转与视口收缩（模拟软键盘）后应用壳跟随可视高度；交互脚本验证搜索防抖保持焦点、输入法组合期间不搜索、返回键先关弹层再关阅读器、Esc 关闭、下拉刷新、深色模式，以及内容字号（标准 / 大 / 特大写入 `--content-scale`）与同帖多图灯箱（上一张 / 下一张循环、页码与说明更新）。`node --test web/test/*.test.mjs` 13/13 通过（含并发授权握手、限流响应头与 429 `Retry-After`、撤销接口经代理透传、用户私有接口 `x-cache: BYPASS`、压缩、ETag 304、HEAD/405、CSP、图标与代理压缩用例）。iOS Safari / Android 真机、真实软键盘、离线安装与真实站点撤销调用尚未实测。
 
 详细记录：[Android 验证](docs/VERIFICATION.md) · [原生桌面验证](docs/NATIVE_VALIDATION.md) · [真机 Profile](docs/PHYSICAL_PROFILE.md) · [真实社区接入准备](docs/ANDROID_LIVE_INTEGRATION.md)。报告中提到的本机 `dist/` 与 `artifacts/` 不随 Git 源码上传；公开仓库不能视为已提供所有平台安装包。
 

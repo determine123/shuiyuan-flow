@@ -2,9 +2,18 @@
 
 源流 · Shuiyuan Flow 的版本变更记录。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，提交信息遵循 Conventional Commits，可由 `git cliff` 按 `cliff.toml` 生成（见 [发版流程](docs/release.md)）。
 
-版本号取自 `pubspec.yaml`（`0.3.3+6`），Git tag 使用 `vX.Y.Z`。
+版本号取自 `pubspec.yaml`（`0.3.4+7`），Git tag 使用 `vX.Y.Z`。
 
 ## [Unreleased]
+
+## [0.3.4] - 2026-12-26
+
+- 发现页和 Web 新增「最新发布」，从服务端按创建时间分页。全站、分类和标签的分页状态独立，关键词搜索沿用搜索结果排序。
+- Flutter 列表支持末尾回到顶部、加载失败重试和话题去重。Web 修正分页重复请求和切换列表后旧响应覆盖新结果的问题。
+- Flutter 图片加载按来源限制凭据，跨域跳转移除凭据，区分未登录、无权限、空响应与解码失败，清除损坏数据以便重试。
+- 本地验证通过 Flutter 静态分析、163 项测试、7 项浏览验收与 13 项 Web 测试。真实站点和安卓真机尚未验证。
+- 自动发版保留已经发布的同名 APK，避免官网校验值与下载内容不一致。
+
 
 ### 🌟 新功能
 
