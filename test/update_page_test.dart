@@ -10,6 +10,62 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shuiyuan_flow/update_page.dart';
 
 void main() {
+  test('传输提前结束后自动从磁盘断点恢复', () async {
+    final dir = await Directory.systemTemp.createTemp();
+    addTearDown(() => dir.delete(recursive: true));
+    final f = File('${dir.path}/retry.part');
+    final ranges = <String?>[];
+    final client = MockClient.streaming((r, _) async {
+      ranges.add(r.headers['range']);
+      if (ranges.length == 1)
+        return http.StreamedResponse(Stream.value([1, 2]), 200);
+      return http.StreamedResponse(
+        Stream.value([3, 4]),
+        206,
+        headers: {'content-range': 'bytes 2-3/4'},
+      );
+    });
+    await retryTransfer(
+      () =>
+          downloadUpdate(client, Uri.https('example.org', '/a'), f, 4, (_) {}),
+      cancelled: () => false,
+      onRetry: (_) {},
+      delay: Duration.zero,
+    );
+    expect(ranges, [null, 'bytes=2-']);
+    expect(await f.readAsBytes(), [1, 2, 3, 4]);
+  });
+  test('等待重连时暂停取消后续请求', () async {
+    var paused = false;
+    var count = 0;
+    await retryTransfer(
+      () async {
+        count++;
+        throw http.ClientException('offline');
+      },
+      cancelled: () => paused,
+      onRetry: (_) => paused = true,
+      delay: Duration.zero,
+    );
+    expect(count, 1);
+  });
+  test('持续断网最多重试两次', () async {
+    var count = 0;
+    await expectLater(
+      retryTransfer(
+        () async {
+          count++;
+          throw http.ClientException('offline');
+        },
+        cancelled: () => false,
+        onRetry: (_) {},
+        delay: Duration.zero,
+      ),
+      throwsA(isA<http.ClientException>()),
+    );
+    expect(count, 3);
+  });
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
   final manifest = jsonEncode([
     {

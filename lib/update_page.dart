@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 
-const flowVersion = '0.3.5-preview.5';
+const flowVersion = '0.3.5-preview.6';
 const _channel = MethodChannel('flow/update');
 const _repo = 'determine123/shuiyuan-flow';
 
@@ -118,6 +118,30 @@ Future<UpdateInfo> checkFlowUpdate(http.Client client) async {
   throw const FormatException();
 }
 
+/// 每次重连都重新读取磁盘长度。用户暂停或离开后不再发起请求。
+Future<void> retryTransfer(
+  Future<void> Function() attempt, {
+  required bool Function() cancelled,
+  required void Function(int) onRetry,
+  Duration delay = const Duration(seconds: 1),
+}) async {
+  for (var n = 0; !cancelled(); n++) {
+    try {
+      await attempt();
+      return;
+    } on Exception catch (e) {
+      if (cancelled()) return;
+      if (n >= 2 ||
+          !(e is TimeoutException ||
+              e is SocketException ||
+              e is http.ClientException))
+        rethrow;
+      onRetry(n + 1);
+      await Future<void>.delayed(delay * (1 << n));
+    }
+  }
+}
+
 /// 仅在服务器确认分段范围后追加。忽略 Range 返回 200 时从头写入。
 Future<void> downloadUpdate(
   http.Client client,
@@ -143,6 +167,10 @@ Future<void> downloadUpdate(
   if (cancelled?.call() == true) {
     await response.stream.listen(null).cancel();
     return;
+  }
+  if ([408, 500, 502, 503, 504].contains(response.statusCode)) {
+    await response.stream.listen(null).cancel();
+    throw http.ClientException('下载服务暂不可用');
   }
   if (response.statusCode == 200) {
     offset = 0;
@@ -183,7 +211,7 @@ Future<void> downloadUpdate(
   } finally {
     await sink?.close();
   }
-  if (offset != size) throw const FormatException();
+  if (offset != size) throw http.ClientException('下载提前结束');
 }
 
 class UpdatePage extends StatefulWidget {
@@ -274,35 +302,45 @@ class _UpdatePageState extends State<UpdatePage> {
           'github.com',
           '/$_repo/releases/download/$version/shuiyuan-flow-$version-arm64.apk',
         );
-        transfer = http.Client();
-        final clock = Stopwatch()..start();
-        await downloadUpdate(
-          transfer!,
-          url,
-          partial,
-          size,
-          (n) {
-            if (!mounted || paused) throw const FormatException();
-            if (received == 0 ||
-                n == size ||
-                clock.elapsedMilliseconds >= 150) {
-              clock.reset();
-              setState(() => received = n);
-            }
+        await retryTransfer(
+          () async {
+            transfer?.close();
+            transfer = http.Client();
+            final clock = Stopwatch()..start();
+            await downloadUpdate(
+              transfer!,
+              url,
+              partial,
+              size,
+              (n) {
+                if (!mounted || paused) throw const FormatException();
+                if (received == 0 ||
+                    n == size ||
+                    clock.elapsedMilliseconds >= 150) {
+                  clock.reset();
+                  setState(() => received = n);
+                }
+              },
+              cancelled: () => paused || !mounted,
+              onResponse: (resumed) {
+                setState(() {
+                  status = resumed
+                      ? '正在断点续传…'
+                      : received > 0
+                      ? '服务器从头传输，正在重新下载…'
+                      : '正在下载…';
+                  if (!resumed) received = 0;
+                });
+              },
+            );
           },
           cancelled: () => paused || !mounted,
-          onResponse: (resumed) {
-            setState(() {
-              status = resumed
-                  ? '正在断点续传…'
-                  : received > 0
-                  ? '服务器从头传输，正在重新下载…'
-                  : '正在下载…';
-              if (!resumed) received = 0;
-            });
+          onRetry: (n) {
+            setState(() => status = '连接中断，准备自动续传（$n/2）…');
           },
         );
         if (!mounted || paused) return;
+        setState(() => downloading = false);
         await partial.rename(target.path);
         await File('${target.path}.digest').writeAsString(digest);
         ready = true;
@@ -325,6 +363,8 @@ class _UpdatePageState extends State<UpdatePage> {
         final marker = File('${file!.path}.digest');
         if (await marker.exists()) await marker.delete();
       }
+    } on http.ClientException {
+      status = '连接中断，请检查网络后继续下载';
     } on TimeoutException {
       status = '连接超时，重试时将尝试续传';
     } on HttpException catch (e) {
@@ -364,7 +404,7 @@ class _UpdatePageState extends State<UpdatePage> {
           Center(
             child: Text(source == '本地缓存' ? '网络检查失败，显示上次结果' : '版本来源 · $source'),
           ),
-        if (source == '本地缓存' && !busy && version.isNotEmpty)
+        if (!busy && version.isNotEmpty)
           TextButton(onPressed: check, child: const Text('重新联网检查')),
         Text(status, textAlign: TextAlign.center),
         if (version.isNotEmpty)
@@ -434,6 +474,8 @@ class _UpdatePageState extends State<UpdatePage> {
                   ? '重新检查'
                   : ready
                   ? '继续安装'
+                  : received == size
+                  ? '校验并安装'
                   : received > 0
                   ? '继续下载'
                   : '下载并安装',
@@ -441,7 +483,7 @@ class _UpdatePageState extends State<UpdatePage> {
           ),
         const SizedBox(height: 18),
         const Text(
-          '优先从源流官网检查更新，从 GitHub 下载。下载完成后校验文件和应用签名，安装需系统确认。中断后可尝试续传，服务器不支持时从头下载。',
+          '优先从源流官网检查更新，从 GitHub 下载。下载完成后校验文件和应用签名，安装需系统确认。网络中断最多自动重连两次。暂停或离开后可回来继续，服务器不支持续传时从头下载。',
         ),
         if (version.isNotEmpty)
           Padding(padding: const EdgeInsets.only(top: 20), child: Text(notes)),
