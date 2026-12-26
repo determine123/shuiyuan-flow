@@ -14,6 +14,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        registerUpdates(engine)
         MethodChannel(engine.dartExecutor.binaryMessenger, "flow/files").setMethodCallHandler { call, result ->
             val data = call.arguments as? ByteArray
             if (data == null || pending != null) {

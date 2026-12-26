@@ -48,13 +48,18 @@ const String quoteTruncatedLabel = '引用内容未完整显示，查看原楼�
 /// 发现被转义并截断的 HTML 残片，就丢弃残片并追加指向原楼层的链接。
 ///
 /// 链接形如 `/t/<topicId>/<postNumber>`，由阅读器拦截后在应用内跳楼。
-String prepareCooked(String html, {required int topicId}) {
+String prepareCooked(
+  String html, {
+  required int topicId,
+  bool linkQuotes = false,
+}) {
   if (html.isEmpty || !html.toLowerCase().contains('<aside')) return html;
   return html.replaceAllMapped(_quotePattern, (quote) {
     final attrs = quote[1] ?? '';
     var inner = (quote[2] ?? '').replaceAll(_quoteControlsPattern, '');
-    if (!inner.toLowerCase().contains('&lt;'))
+    if (!linkQuotes && !inner.toLowerCase().contains('&lt;')) {
       return '<aside$attrs>$inner</aside>';
+    }
     final quoteTopic = _attrInt(attrs, 'data-topic') ?? topicId;
     final quotePost = _attrInt(attrs, 'data-post');
     inner = inner.replaceAllMapped(_blockquotePattern, (block) {
@@ -68,8 +73,29 @@ String prepareCooked(String html, {required int topicId}) {
       // 残片之后的内容在站点摘要里已经被截断，直接丢弃。
       return '${block[1]}$kept$link${block[3]}';
     });
+    if (linkQuotes &&
+        quotePost != null &&
+        quotePost > 0 &&
+        quoteTopic > 0 &&
+        !inner.contains(quoteTruncatedLabel) &&
+        !_linksToFloor(inner, quoteTopic, quotePost)) {
+      inner += '<p><a href="/t/$quoteTopic/$quotePost">查看原楼层</a></p>';
+    }
     return '<aside$attrs>$inner</aside>';
   });
+}
+
+final _quoteHref = RegExp(
+  r'''<a\b[^>]*?\shref\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))''',
+  caseSensitive: false,
+);
+
+bool _linksToFloor(String html, int topicId, int postNumber) {
+  for (final match in _quoteHref.allMatches(html)) {
+    final ref = parseFloorLink(match[1] ?? match[2] ?? match[3]!);
+    if (ref?.topicId == topicId && ref?.postNumber == postNumber) return true;
+  }
+  return false;
 }
 
 /// 在引用正文里查找第一处不在代码块内的转义标签残片。
@@ -92,50 +118,133 @@ int? _attrInt(String attrs, String name) {
   return m == null ? null : int.tryParse(m[1]!);
 }
 
-/// 解析站内话题或楼层链接，返回 `(topicId, postNumber?)`。
-///
-/// 支持 `/t/<id>`、`/t/<id>/<floor>`、`/t/<slug>/<id>[/<floor>]` 以及同源
-/// 绝对地址；跨站地址与其他路径返回 null，由调用方按外链处理。
+enum ForumLinkKind {
+  category,
+  tag,
+  search,
+  user,
+  latest,
+  newest,
+  categories,
+  notifications,
+}
+
+class ForumLink {
+  final ForumLinkKind kind;
+  final String value;
+  const ForumLink(this.kind, [this.value = '']);
+}
+
+int? _positive(String text) {
+  if (!_digitsOnly.hasMatch(text)) return null;
+  final n = int.tryParse(text);
+  return n != null && n > 0 ? n : null;
+}
+
+final _dotSegment = RegExp(r'(^|/)(?:\.|%2e){1,2}(/|$)', caseSensitive: false);
+final _unsafePart = RegExp(r'[/\\?#%\x00-\x1f\x7f]');
+
+/// 在 Uri 归一化前拦截路径穿越，再检查解码后的每个路径段。
+(Uri, List<String>)? _internalPath(String rawUrl, String origin) {
+  final raw = rawUrl.trim();
+  final path = raw.split(RegExp(r'[?#]')).first;
+  if (path.isEmpty ||
+      path.contains(r'\') ||
+      _dotSegment.hasMatch(path) ||
+      RegExp(r'^(?:[^/]+:)?//[^/]*@').hasMatch(path)) {
+    return null;
+  }
+  final base = Uri.tryParse(origin);
+  if (base == null || !base.hasAuthority || base.host.isEmpty) return null;
+  final uri = Uri.tryParse(raw.startsWith('//') ? '${base.scheme}:$raw' : raw);
+  if (uri == null) return null;
+  if (uri.hasScheme || uri.hasAuthority) {
+    if (uri.scheme != base.scheme ||
+        uri.host != base.host ||
+        uri.port != base.port ||
+        uri.userInfo.isNotEmpty) {
+      return null;
+    }
+  }
+  try {
+    final parts = uri.pathSegments.toList();
+    if (parts.isNotEmpty && parts.last.isEmpty) parts.removeLast();
+    if (parts.isEmpty ||
+        parts.any((s) => s.trim().isEmpty || _unsafePart.hasMatch(s))) {
+      return null;
+    }
+    return (uri, parts);
+  } on FormatException {
+    return null;
+  }
+}
+
+/// 数字路径表示话题和可选楼层，允许话题名前缀和 #post_12 锚点。
+/// postNumber 为 -1 时由阅读器定位末楼。
 FloorRef? parseFloorLink(
   String rawUrl, {
   String origin = 'https://shuiyuan.sjtu.edu.cn',
 }) {
-  final trimmed = rawUrl.trim();
-  if (trimmed.isEmpty) return null;
-  final uri = Uri.tryParse(trimmed);
-  if (uri == null) return null;
-  if (uri.hasScheme) {
-    final base = Uri.parse(origin);
-    if (uri.scheme != base.scheme || uri.host != base.host) return null;
-  } else if (trimmed.startsWith('//')) {
-    // 协议相对地址指向其他主机。
-    return null;
+  final link = _internalPath(rawUrl, origin);
+  if (link == null) return null;
+  final (uri, parts) = link;
+  if (parts.first != 't' || parts.length < 2) return null;
+  final index = _digitsOnly.hasMatch(parts[1]) ? 1 : 2;
+  if (parts.length <= index || parts.length > index + 2) return null;
+  if (index == 2 && RegExp(r'^[+-]\d+$').hasMatch(parts[1])) return null;
+  final id = _positive(parts[index]);
+  if (id == null) return null;
+  if (parts.length == index + 2) {
+    if (parts.last == 'last') return FloorRef(id, -1);
+    final floor = _positive(parts.last);
+    return floor == null ? null : FloorRef(id, floor);
   }
-  final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
-  if (segments.length < 2 || segments[0] != 't') return null;
-  String? idPart, floorPart;
-  if (segments.length == 2) {
-    if (_digitsOnly.hasMatch(segments[1])) idPart = segments[1];
-  } else if (segments.length == 3) {
-    if (_digitsOnly.hasMatch(segments[1]) &&
-        _digitsOnly.hasMatch(segments[2])) {
-      // /t/<topicId>/<postNumber>
-      idPart = segments[1];
-      floorPart = segments[2];
-    } else if (_digitsOnly.hasMatch(segments[2])) {
-      // /t/<slug>/<topicId>
-      idPart = segments[2];
-    }
-  } else {
-    // /t/<slug>/<topicId>/<postNumber>
-    if (_digitsOnly.hasMatch(segments[2])) {
-      idPart = segments[2];
-      if (_digitsOnly.hasMatch(segments[3])) floorPart = segments[3];
-    }
+  if (uri.fragment.startsWith('post_')) {
+    final floor = _positive(uri.fragment.substring(5));
+    return floor == null ? null : FloorRef(id, floor);
   }
-  final topicId = idPart == null ? null : int.tryParse(idPart);
-  if (topicId == null) return null;
-  return FloorRef(topicId, floorPart == null ? null : int.tryParse(floorPart));
+  return FloorRef(id, null);
+}
+
+/// 只匹配客户端能处理的站内页面。不能识别的路径交给调用方处理。
+ForumLink? parseForumLink(
+  String rawUrl, {
+  String origin = 'https://shuiyuan.sjtu.edu.cn',
+}) {
+  final link = _internalPath(rawUrl, origin);
+  if (link == null) return null;
+  final (uri, parts) = link;
+  switch (parts) {
+    case ['c', final slug]:
+      if (RegExp(r'^[+-]?\d+$').hasMatch(slug) && _positive(slug) == null) {
+        return null;
+      }
+      return ForumLink(ForumLinkKind.category, slug);
+    case ['c', _, final id] || ['c', _, _, final id]:
+      return _positive(id) == null
+          ? null
+          : ForumLink(ForumLinkKind.category, id);
+    case ['tag' || 'tags', final tag]:
+      return ForumLink(ForumLinkKind.tag, tag);
+    case ['u', final name]:
+      return ForumLink(ForumLinkKind.user, name);
+    case ['search']:
+      try {
+        return ForumLink(ForumLinkKind.search, uri.queryParameters['q'] ?? '');
+      } on FormatException {
+        return null;
+      }
+    case ['latest']:
+      return const ForumLink(ForumLinkKind.latest);
+    case ['new']:
+      return const ForumLink(ForumLinkKind.newest);
+    case ['categories']:
+      return const ForumLink(ForumLinkKind.categories);
+    case ['notifications']:
+      return const ForumLink(ForumLinkKind.notifications);
+    default:
+      return null;
+  }
 }
 
 /// 同源代理 `/api/media` 允许转发的站内静态资源前缀（与 `web/server.mjs` 一致）。

@@ -21,7 +21,7 @@
 
 ## 下载安装
 
-[下载 v0.3.5-preview.1 预览版](https://github.com/determine123/shuiyuan-flow/releases/tag/v0.3.5-preview.1) · 可覆盖安装 v0.3.4，尚未完成真机验证。
+[下载 v0.3.5-preview.2 预览版](https://github.com/determine123/shuiyuan-flow/releases/tag/v0.3.5-preview.2) · 可覆盖安装 v0.3.4，尚未完成真机验证。
 
 上一版 `v0.3.4` · [GitHub Releases](https://github.com/determine123/shuiyuan-flow/releases) · [更新日志](CHANGELOG.md) · [GPL-3.0 开源](LICENSE)
 
@@ -73,7 +73,7 @@
 - 「我的」个人中心：账号信息与等级、2×2 统计卡、我的话题 / 我的书签 / 我的草稿 / 浏览历史快捷入口、应用设置、社区连接与开源许可；离线演示使用并明确标注虚构账号与虚构统计。
 - 真实接口适配：按 Dela 实测协议对齐 `/site.json` 缓存、分类 slug 路由、`post_ids[]` 每批 ≤100、`more_topics_url` 分页、搜索分页与摘要、20 次/60 秒本地额度与 429 按 `Retry-After` 退避；支持 User API Key 校验、读取、创建话题、回复、点赞；退出账号先 `POST /user-api-key/revoke` 撤销密钥，失败保留本机凭据并提示重试（`web/` 端「断开连接」经同源代理执行同一撤销流程）。
 - 凭据使用系统安全存储；真实账号与演示数据分开保存。
-- 无分析上报、无广告、无上游自动更新、无密码收集。
+- 无分析上报、无广告、仅在打开应用更新页时查询 GitHub、无密码收集。
 
 </details>
 
@@ -125,6 +125,8 @@ node server.mjs
 4. 根据接口许可与实际需求逐步评估图片上传、投票、徽章和通知；这些是规划，尚无完成时间承诺。
 
 ## 验证状态
+
+- v0.3.5-preview.2 支持站内跳转和「我的 → 应用更新」。181 项 Flutter 测试、13 项 Node 测试通过。更新安装尚未真机验证。
 
 - v0.3.4 全站新帖分页和图片重试已通过本地模拟请求测试。尚未联调真实站点或在安卓真机验证。
 

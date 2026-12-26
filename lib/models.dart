@@ -4,11 +4,13 @@ class ForumCategory {
   final int id;
   final String name;
   final String color;
-  const ForumCategory(this.id, this.name, this.color);
+  final String? slug;
+  const ForumCategory(this.id, this.name, this.color, {this.slug});
   factory ForumCategory.fromJson(Map<String, dynamic> json) => ForumCategory(
     json['id'] as int,
     json['name'] as String? ?? '未分类',
     json['color'] as String? ?? '607D8B',
+    slug: json['slug'] as String?,
   );
 }
 
@@ -157,7 +159,9 @@ class TopicThread {
 
   /// 最大楼号：删楼后会大于 postsCount，阅读进度应按它换算（参考 Dela）。
   final int highestPostNumber;
-  const TopicThread(this.posts, this.stream, [this.highestPostNumber = 0]);
+  /// 跨帖链接没有列表卡片，从同一份详情响应恢复标题与分类。
+  final Topic? topic;
+  const TopicThread(this.posts, this.stream, [this.highestPostNumber = 0, this.topic]);
 }
 
 class Draft {

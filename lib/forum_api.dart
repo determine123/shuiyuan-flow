@@ -252,6 +252,7 @@ class DiscourseRepository implements ForumRepository {
               id,
               m['name'] as String? ?? '未分类',
               m['color'] as String? ?? '607D8B',
+              slug: slug,
             ),
           );
         }
@@ -469,7 +470,10 @@ class DiscourseRepository implements ForumRepository {
         j['highest_post_number'] as int? ??
         j['posts_count'] as int? ??
         posts.length;
-    return TopicThread(posts, ids, highest);
+    final topic = j['id'] == topicId && j['title'] is String
+        ? Topic.fromJson(j)
+        : null;
+    return TopicThread(posts, ids, highest, topic);
   }
 
   @override
@@ -786,7 +790,7 @@ class DemoRepository implements ForumRepository {
       topicId * 10,
       topicId * 10 + 1,
       topicId * 10 + 2,
-    ], 3);
+    ], 3, demoTopics.firstWhere((t) => t.id == topicId));
   }
 
   @override

@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'activity_page.dart';
+import 'update_page.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'app_state.dart';
 import 'app_theme.dart';
 import 'categories_page.dart';
@@ -173,16 +175,108 @@ Future<void> openExternal(BuildContext context, String url) async {
   }
 }
 
+void _showActivity(BuildContext context, AppState state, [ForumCategory Function(int)? category]) => Navigator.push(
+    context,
+    appRoute(
+      (_) => ActivityPage(
+        state: state,
+        onOpen: (item) {
+          if (item.topicId == null) {
+            showDialog<void>(
+              context: context,
+              builder: (dialogContext) => AlertDialog(
+                title: Text(item.title.isEmpty ? item.kindLabel : item.title),
+                content: Text(
+                  item.excerpt.isEmpty ? item.username : item.excerpt,
+                ),
+                actions: [
+                  FilledButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('知道了'),
+                  ),
+                ],
+              ),
+            );
+            return;
+          }
+          final topic = Topic(
+            id: item.topicId!,
+            title: item.title.isEmpty ? '社区话题 #${item.topicId}' : item.title,
+            categoryId: item.categoryId ?? 0,
+            lastPostedAt: item.createdAt,
+          );
+          Navigator.push(
+            context,
+            appRoute(
+              (_) => ThreadPage(
+                state: state,
+                topic: topic,
+                category: category?.call(topic.categoryId) ?? ForumCategory(topic.categoryId,'话题','607D8B'),
+                initialPostNumber: item.postNumber,
+              ),
+            ),
+          );
+        },
+      ),
+    ),
+  );
+
+/// 正文、引用与编辑预览共用入口。站内路由采用 push，返回时原帖或草稿仍在。
+Future<void> openForumLink(BuildContext context, AppState state, String raw, {
+  int? currentTopicId,
+  Future<void> Function(int)? jump,
+}) async {
+  final url = raw.trim();
+  if (url.isEmpty) return;
+  final target = currentTopicId != null && url.startsWith('#post_')
+      ? '/t/$currentTopicId$url' : url;
+  final ref = parseFloorLink(target, origin: communityOrigin);
+  if (ref != null) {
+    if (ref.topicId == currentTopicId && jump != null) {
+      await jump(ref.postNumber ?? 1);
+      return;
+    }
+    final topic = [...state.history, ...state.bookmarks].where((t)=>t.id==ref.topicId).firstOrNull ??
+        Topic(id:ref.topicId, title:'水源话题 #${ref.topicId}', categoryId:0);
+    Navigator.push(context,appRoute((_)=>ThreadPage(
+      state:state,topic:topic,fromLink:true,
+      category:ForumCategory(topic.categoryId,'话题','607D8B'),
+      initialPostNumber:ref.postNumber,
+    )));
+    return;
+  }
+  final link=parseForumLink(url,origin:communityOrigin);
+  if(link!=null){
+    if(link.kind==ForumLinkKind.notifications){
+      _showActivity(context,state);
+    }else{
+      Navigator.push(context,appRoute((_)=>link.kind==ForumLinkKind.user
+        ? MyTopicsPage(state:state,username:link.value)
+        : HomePage(state:state,initialFilter:link)));
+    }
+    return;
+  }
+  final uri=Uri.tryParse(url);
+  if(uri==null || uri.userInfo.isNotEmpty || url.contains(r'\')){
+    showMessage(context,'链接格式不正确');
+    return;
+  }
+  await openExternal(context,Uri.parse(communityOrigin).resolveUri(uri).toString());
+}
+
 class HomePage extends StatefulWidget {
   final AppState state;
   final String? startupError;
-  const HomePage({super.key, required this.state, this.startupError});
+  final ForumLink? initialFilter;
+  const HomePage({super.key, required this.state, this.startupError, this.initialFilter});
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
   int tab = 0;
+  String? _categorySlug;
+  bool _directory = false;
   int? categoryId;
   String? tag;
   String query = '';
@@ -212,6 +306,24 @@ class _HomePageState extends State<HomePage> {
     repository = widget.state.repository;
     widget.state.addListener(_stateChanged);
     _searchFocus.addListener(_syncHistory);
+    final link = widget.initialFilter;
+    if(link!=null){
+      switch(link.kind){
+        case ForumLinkKind.category:
+          categoryId=int.tryParse(link.value);
+          if(categoryId==null) _categorySlug=link.value;
+        case ForumLinkKind.tag:
+          tag=link.value;
+        case ForumLinkKind.search:
+          query=search.text=link.value;
+        case ForumLinkKind.newest:
+          _sortMode=3;
+        case ForumLinkKind.categories:
+          _directory=true;
+        default:
+          break;
+      }
+    }
     search.addListener(_syncHistory);
     _load();
     if (widget.startupError != null)
@@ -270,10 +382,19 @@ class _HomePageState extends State<HomePage> {
     });
     if (!more) {
       // 防抖结束或确认搜索后记入本机历史；重复关键词会移到最前。
-      if (query.isNotEmpty) widget.state.recordSearch(query);
+      if (query.isNotEmpty && widget.initialFilter == null) widget.state.recordSearch(query);
       _syncHistory();
     }
     try {
+      List<ForumCategory>? resolved;
+      if (_categorySlug != null) {
+        resolved = await source.categories();
+        if (!mounted || token != generation) return;
+        final found = resolved.where((c)=>c.slug == _categorySlug).firstOrNull;
+        if(found == null) throw const ForumException('找不到链接中的分类');
+        categoryId = found.id;
+        _categorySlug = null;
+      }
       final nextPage = more ? page + 1 : 0;
       final result = await source.topics(
         page: nextPage,
@@ -282,7 +403,7 @@ class _HomePageState extends State<HomePage> {
         query: query,
         tag: tag,
       );
-      final cats = more ? categories : await source.categories();
+      final cats = more ? categories : resolved ?? await source.categories();
       final siteTags = more ? tags : source.topTags;
       if (!mounted || token != generation) return;
       setState(() {
@@ -415,6 +536,7 @@ class _HomePageState extends State<HomePage> {
 
   /// 上下文栏 / 筛选胶囊共用：选定分类（null 表示不限），必要时切回「发现」。
   void selectCategory(int? id) {
+    _categorySlug=null;
     tag = null;
     categoryId = id;
     _inlineTopic = null;
@@ -427,6 +549,7 @@ class _HomePageState extends State<HomePage> {
 
   /// 上下文栏 / 标签胶囊共用：选定标签，清空分类与搜索词，必要时切回「发现」。
   void selectTag(String value) {
+    _categorySlug=null;
     debounce?.cancel();
     search.clear();
     query = '';
@@ -470,7 +593,7 @@ class _HomePageState extends State<HomePage> {
   void openTopic(Topic topic) {
     widget.state.recordVisit(topic);
     // 宽屏采用「列表 + 阅读窗格」主从布局，列表保持挂载以保留滚动位置；窄屏推入独立页面。
-    if (MediaQuery.sizeOf(context).width >= AppBreakpoints.splitReader) {
+    if (widget.initialFilter == null && MediaQuery.sizeOf(context).width >= AppBreakpoints.splitReader) {
       setState(() {
         if (tab != 0) {
           _feedOffset = 0;
@@ -521,51 +644,7 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
-  void _openActivity() => Navigator.push(
-    context,
-    appRoute(
-      (_) => ActivityPage(
-        state: widget.state,
-        onOpen: (item) {
-          if (item.topicId == null) {
-            showDialog<void>(
-              context: context,
-              builder: (dialogContext) => AlertDialog(
-                title: Text(item.title.isEmpty ? item.kindLabel : item.title),
-                content: Text(
-                  item.excerpt.isEmpty ? item.username : item.excerpt,
-                ),
-                actions: [
-                  FilledButton(
-                    onPressed: () => Navigator.pop(dialogContext),
-                    child: const Text('知道了'),
-                  ),
-                ],
-              ),
-            );
-            return;
-          }
-          final topic = Topic(
-            id: item.topicId!,
-            title: item.title.isEmpty ? '社区话题 #${item.topicId}' : item.title,
-            categoryId: item.categoryId ?? 0,
-            lastPostedAt: item.createdAt,
-          );
-          Navigator.push(
-            context,
-            appRoute(
-              (_) => ThreadPage(
-                state: widget.state,
-                topic: topic,
-                category: category(topic.categoryId),
-                initialPostNumber: item.postNumber,
-              ),
-            ),
-          );
-        },
-      ),
-    ),
-  );
+  void _openActivity() => _showActivity(context, widget.state, category);
 
   Future<void> _quickToggleTheme() => widget.state.setTheme(
     Theme.of(context).brightness == Brightness.dark
@@ -623,6 +702,20 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.initialFilter!=null){
+      if (_directory && !loading && error==null) {
+        return CategoriesPage(categories:categories, topics:topics,
+          featuredTag:repository.featuredTag,topTags:tags,selectedCategoryId:categoryId,
+          selectedTag:tag,onSelectCategory:(id){_directory=false;selectCategory(id);},
+          onSelectTag:(value){_directory=false;selectTag(value);});
+      }
+      final heading = categoryId!=null
+          ? categories.where((c)=>c.id==categoryId).firstOrNull?.name ?? '分类 #$categoryId'
+          : tag!=null ? '# $tag' : query.isNotEmpty ? '站内搜索' : '水源话题';
+      return Scaffold(appBar:AppBar(title:Text(heading,overflow:TextOverflow.ellipsis)),
+        body:SafeArea(child:Center(child:ConstrainedBox(
+          constraints:const BoxConstraints(maxWidth:1000),child:_feed()))));
+    }
     final media = MediaQuery.of(context);
     final wide = media.size.width >= AppBreakpoints.wideShell;
     final showContextPane = media.size.width >= AppBreakpoints.contextPane;
@@ -1056,7 +1149,7 @@ class _HomePageState extends State<HomePage> {
     final width = MediaQuery.sizeOf(context).width;
     final narrowOrLargeText =
         width < 380 || MediaQuery.textScalerOf(context).scale(1) > 1.4;
-    final wide = width >= AppBreakpoints.wideShell;
+    final wide = widget.initialFilter == null && width >= AppBreakpoints.wideShell;
     final compactCards = inlineMode || widget.state.compactFeed;
     final sorted = _displayTopics;
     final sortLabels = const ['最新活跃', '回复最多', '浏览最多', '最新发布'];
@@ -2008,6 +2101,7 @@ class ThreadPage extends StatefulWidget {
 
   /// 从消息通知进入时自动定位的目标楼层。
   final int? initialPostNumber;
+  final bool fromLink;
   const ThreadPage({
     super.key,
     required this.state,
@@ -2017,12 +2111,15 @@ class ThreadPage extends StatefulWidget {
     this.onClose,
     this.onExpand,
     this.initialPostNumber,
+    this.fromLink = false,
   });
   @override
   State<ThreadPage> createState() => _ThreadPageState();
 }
 
 class _ThreadPageState extends State<ThreadPage> {
+  late Topic _topic = widget.topic;
+  late ForumCategory _category = widget.category;
   List<ForumPost> posts = [];
   List<int> stream = [];
   final liked = <int>{};
@@ -2056,7 +2153,7 @@ class _ThreadPageState extends State<ThreadPage> {
   void initState() {
     super.initState();
     widget.state.addListener(_onStateChanged);
-    _resumeFloor = widget.state.savedFloor(widget.topic.id);
+    _resumeFloor = widget.state.savedFloor(_topic.id);
     _scroll.addListener(_onScroll);
     load();
   }
@@ -2105,7 +2202,7 @@ class _ThreadPageState extends State<ThreadPage> {
         if (y + box.size.height > viewport.size.height * .3) break;
       }
     }
-    if (current != null) widget.state.saveFloor(widget.topic.id, current);
+    if (current != null) widget.state.saveFloor(_topic.id, current);
   }
 
   /// 根据滚动位置刷新阅读进度与「回到顶部」显隐；只在值变化时通知，避免整页重建。
@@ -2169,13 +2266,23 @@ class _ThreadPageState extends State<ThreadPage> {
             .where((id) => !posts.any((p) => p.id == id))
             .take(20)
             .toList();
-        final next = await source.morePosts(widget.topic.id, ids);
+        final next = await source.morePosts(_topic.id, ids);
         if (!mounted) return;
         final merged = {for (final p in [...posts, ...next]) p.number: p};
         posts = merged.values.toList()..sort((a, b) => a.number.compareTo(b.number));
       } else {
-        final result = await source.thread(widget.topic.id);
-        if (!mounted) return;
+        final target = widget.initialPostNumber;
+        final result = await source.thread(_topic.id,
+          postNumber:widget.fromLink && !_initialJumpScheduled && target!=null && target>1?target:null);
+        if (!mounted || !identical(source,widget.state.repository)) return;
+        if (widget.fromLink) {
+          _topic = result.topic ?? _topic;
+          if (_topic.categoryId>0) {
+            _category = ForumCategory(_topic.categoryId,'分类 #${_topic.categoryId}','607D8B');
+            unawaited(_resolveCategory());
+          }
+          if (!_initialJumpScheduled) unawaited(widget.state.recordVisit(_topic));
+        }
         posts = result.posts;
         stream = result.stream;
         highest = result.highestPostNumber > 0
@@ -2193,7 +2300,7 @@ class _ThreadPageState extends State<ThreadPage> {
             !_initialJumpScheduled &&
             widget.initialPostNumber != null) {
           _initialJumpScheduled = true;
-          _jumpTo(widget.initialPostNumber!);
+          _jumpTo(widget.initialPostNumber == -1 ? highest : widget.initialPostNumber!);
         }
       });
     } catch (e) {
@@ -2203,6 +2310,17 @@ class _ThreadPageState extends State<ThreadPage> {
           loading = false;
           busy = false;
         });
+    }
+  }
+
+  Future<void> _resolveCategory() async {
+    try {
+      final categories=await source.categories();
+      if (!mounted || !identical(source,widget.state.repository)) return;
+      final match = categories.where((c)=>c.id==_topic.categoryId).firstOrNull;
+      if(match!=null)setState(()=>_category=match);
+    } on Exception {
+      // 分类名称加载失败仍可阅读原帖。
     }
   }
 
@@ -2224,7 +2342,7 @@ class _ThreadPageState extends State<ThreadPage> {
     if (_postAt(floor) == null) {
       setState(() => _jumping = true);
       try {
-        final result = await source.thread(widget.topic.id, postNumber: floor);
+        final result = await source.thread(_topic.id, postNumber: floor);
         if (!mounted) return;
         final merged = <int, ForumPost>{
           for (final p in posts) p.number: p,
@@ -2337,16 +2455,20 @@ class _ThreadPageState extends State<ThreadPage> {
   Widget _threadHeader(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final accent = categoryAccent(widget.category, theme.brightness);
+    final accent = categoryAccent(_category, theme.brightness);
     final ago = formatRelativeTime(
-      widget.topic.lastPostedAt ?? widget.topic.createdAt,
+      _topic.lastPostedAt ?? _topic.createdAt,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Container(
+            Flexible(child:InkWell(
+              key:const Key('thread-category-link'),
+              borderRadius:BorderRadius.circular(999),
+              onTap:_category.id<=0?null:()=>openForumLink(context,widget.state,'/c/${_category.id}'),
+              child:Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
                 color: accent.withValues(
@@ -2368,7 +2490,7 @@ class _ThreadPageState extends State<ThreadPage> {
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
-                      widget.category.name,
+                      _category.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelMedium?.copyWith(
@@ -2379,8 +2501,8 @@ class _ThreadPageState extends State<ThreadPage> {
                   ),
                 ],
               ),
-            ),
-            if (widget.topic.pinned) ...[
+            ))),
+            if (_topic.pinned) ...[
               const SizedBox(width: 8),
               Icon(Icons.push_pin_rounded, size: 13, color: scheme.tertiary),
               const SizedBox(width: 2),
@@ -2396,7 +2518,7 @@ class _ThreadPageState extends State<ThreadPage> {
         ),
         const SizedBox(height: 12),
         Text(
-          widget.topic.title,
+          _topic.title,
           style: theme.textTheme.headlineSmall?.copyWith(
             fontSize: 23,
             fontWeight: FontWeight.w800,
@@ -2412,15 +2534,17 @@ class _ThreadPageState extends State<ThreadPage> {
             _statItem(
               context,
               Icons.chat_bubble_outline_rounded,
-              '${widget.topic.replies} 回复',
+              '${_topic.replies} 回复',
             ),
             _statItem(
               context,
               Icons.visibility_outlined,
-              '${widget.topic.views} 浏览',
+              '${_topic.views} 浏览',
             ),
             if (ago.isNotEmpty) _statItem(context, Icons.schedule_rounded, ago),
-            ...widget.topic.tags.map((t) => _tagPill(context, t)),
+            for (final tag in _topic.tags)
+              InkWell(onTap:()=>openForumLink(context,widget.state,'/tag/${Uri.encodeComponent(tag)}'),
+                borderRadius:BorderRadius.circular(999),child:_tagPill(context,tag)),
           ],
         ),
         const SizedBox(height: 16),
@@ -2462,7 +2586,7 @@ class _ThreadPageState extends State<ThreadPage> {
             ),
             child: showTitle
                 ? Text(
-                    widget.topic.title,
+                    _topic.title,
                     key: const ValueKey('thread-title'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -2497,17 +2621,17 @@ class _ThreadPageState extends State<ThreadPage> {
           ListenableBuilder(
             listenable: widget.state,
             builder: (context, _) => IconButton(
-              tooltip: widget.state.isBookmarked(widget.topic)
+              tooltip: widget.state.isBookmarked(_topic)
                   ? '取消收藏'
                   : '收藏话题',
               icon: Icon(
-                widget.state.isBookmarked(widget.topic)
+                widget.state.isBookmarked(_topic)
                     ? Icons.bookmark
                     : Icons.bookmark_border,
               ),
               onPressed: () async {
                 try {
-                  await widget.state.toggleBookmark(widget.topic);
+                  await widget.state.toggleBookmark(_topic);
                 } catch (e) {
                   if (context.mounted) showMessage(context, e);
                 }
@@ -2644,13 +2768,13 @@ class _ThreadPageState extends State<ThreadPage> {
                 appRoute(
                   (_) => ComposerPage(
                     state: widget.state,
-                    categories: [widget.category],
+                    categories: [_category],
                     draft: Draft(
                       id: 'reply-${DateTime.now().microsecondsSinceEpoch}',
-                      title: '回复：${widget.topic.title}',
+                      title: '回复：${_topic.title}',
                       body: '',
-                      categoryId: widget.category.id,
-                      topicId: widget.topic.id,
+                      categoryId: _category.id,
+                      topicId: _topic.id,
                     ),
                   ),
                 ),
@@ -2785,7 +2909,7 @@ class _ThreadPageState extends State<ThreadPage> {
         ? displayName
         : null;
     final time = formatRelativeTime(p.createdAt);
-    final accent = categoryAccent(widget.category, theme.brightness);
+    final accent = categoryAccent(_category, theme.brightness);
     final baseSide = scheme.outlineVariant.withValues(alpha: dark ? 0.55 : 0.7);
     return KeyedSubtree(
       key: _postKeys.putIfAbsent(p.id, () => GlobalKey()),
@@ -2962,7 +3086,7 @@ class _ThreadPageState extends State<ThreadPage> {
                 _prepared.putIfAbsent(
                   p.id,
                   () => rewriteMediaUrls(
-                    prepareCooked(p.cooked, topicId: widget.topic.id),
+                    prepareCooked(p.cooked, topicId: _topic.id, linkQuotes:true),
                     origin: communityOrigin,
                     proxy: widget.state.backendUri,
                   ),
@@ -2990,16 +3114,9 @@ class _ThreadPageState extends State<ThreadPage> {
                   _ => null,
                 },
                 onTapUrl: (url) async {
-                  // 站内楼层链接（含引用里追加的「查看原楼层」）在应用内跳楼。
-                  final ref = parseFloorLink(url, origin: communityOrigin);
-                  if (ref != null && ref.topicId == widget.topic.id) {
-                    _jumpTo(ref.postNumber ?? 1);
-                    return true;
-                  }
-                  await openExternal(
-                    context,
-                    Uri.parse(communityOrigin).resolve(url).toString(),
-                  );
+                  await openForumLink(context,widget.state,url,
+                    currentTopicId:_topic.id,
+                    jump:(floor)=>_jumpTo(floor == -1 ? highest : floor));
                   return true;
                 },
                 factoryBuilder: () => CommunityWidgetFactory(
@@ -3036,23 +3153,12 @@ class _ThreadPageState extends State<ThreadPage> {
                       await Clipboard.setData(
                         ClipboardData(
                           text:
-                              '$communityOrigin/t/${widget.topic.id}/${p.number}',
+                              '$communityOrigin/t/${_topic.id}/${p.number}',
                         ),
                       );
                       if (context.mounted) showMessage(context, '楼层链接已复制');
                     },
                     icon: const Icon(Icons.link_rounded),
-                  ),
-                  IconButton(
-                    tooltip: '在网页端查看',
-                    visualDensity: VisualDensity.compact,
-                    iconSize: 18,
-                    color: scheme.onSurfaceVariant,
-                    onPressed: () => openExternal(
-                      context,
-                      '$communityOrigin/t/${widget.topic.id}/${p.number}',
-                    ),
-                    icon: const Icon(Icons.open_in_new_rounded),
                   ),
                 ],
               ),
@@ -3557,7 +3663,7 @@ class _ComposerPageState extends State<ComposerPage> {
                           _ => null,
                         },
                     onTapUrl: (url) async {
-                      await openExternal(context, url);
+                      await openForumLink(context, widget.state, url);
                       return true;
                     },
                   ),
@@ -3942,7 +4048,7 @@ class SettingsPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '版本 0.3.5-preview.1 · 非官方客户端\nAndroid / iOS / Windows / macOS / Linux',
+                  '版本 $flowVersion · 非官方客户端\nAndroid / iOS / Windows / macOS / Linux',
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 10),
@@ -3963,7 +4069,7 @@ class SettingsPage extends StatelessWidget {
                     onTap: () => exportCollections(context, state),
                   ),
                 Text(
-                  '隐私：收藏、草稿和设置保存在本机；访问密钥保存到系统安全存储。无广告、无分析上报、无上游自动更新。',
+                  '隐私：收藏、草稿和设置保存在本机；访问密钥保存到系统安全存储。无广告、无分析上报、仅在打开应用更新页时检查新版本。',
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontSize: 13,
                     height: 1.6,
@@ -3984,7 +4090,7 @@ class SettingsPage extends StatelessWidget {
                       onPressed: () => showLicensePage(
                         context: context,
                         applicationName: '源流 · Shuiyuan Flow',
-                        applicationVersion: '0.3.5-preview.1',
+                        applicationVersion: flowVersion,
                       ),
                       child: const Text('开源许可证'),
                     ),
@@ -4798,6 +4904,16 @@ class _ProfilePageState extends State<ProfilePage> {
             onTap: () => _open(SettingsRoute(state: state)),
           ),
           const Divider(height: 1, indent: 64),
+          if (defaultTargetPlatform == TargetPlatform.android)
+            _row(
+              context,
+              icon: Icons.system_update_rounded,
+              color: const Color(0xFF0E8F86),
+              background: const Color(0xFFDFF5F1),
+              label: '应用更新',
+              trailing: flowVersion,
+              onTap: () => _open(const UpdatePage()),
+            ),
           _row(
             context,
             icon: Icons.privacy_tip_outlined,
@@ -4811,7 +4927,7 @@ class _ProfilePageState extends State<ProfilePage> {
             onTap: () => showLicensePage(
               context: context,
               applicationName: '源流 · Shuiyuan Flow',
-              applicationVersion: '0.3.5-preview.1',
+              applicationVersion: flowVersion,
             ),
           ),
         ],
@@ -4872,7 +4988,8 @@ class _ProfilePageState extends State<ProfilePage> {
 /// 「我的话题」：联网后读取 `/topics/created-by/<username>.json`，离线体验展示虚构演示数据。
 class MyTopicsPage extends StatefulWidget {
   final AppState state;
-  const MyTopicsPage({super.key, required this.state});
+  final String? username;
+  const MyTopicsPage({super.key, required this.state,this.username});
   @override
   State<MyTopicsPage> createState() => _MyTopicsPageState();
 }
@@ -4896,7 +5013,7 @@ class _MyTopicsPageState extends State<MyTopicsPage> {
       error = null;
     });
     try {
-      final result = await source.myTopics(widget.state.account.username);
+      final result = await source.myTopics(widget.username ?? widget.state.account.username);
       List<ForumCategory> cats = [];
       try {
         cats = await source.categories();
@@ -4939,7 +5056,7 @@ class _MyTopicsPageState extends State<MyTopicsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('我的话题')),
+    appBar: AppBar(title: Text(widget.username==null?'我的话题':'@${widget.username} 的话题')),
     body: loading
         ? const Center(child: CircularProgressIndicator())
         : error != null && topics.isEmpty
@@ -4950,10 +5067,10 @@ class _MyTopicsPageState extends State<MyTopicsPage> {
             action: _load,
           )
         : topics.isEmpty
-        ? const EmptyState(
+        ? EmptyState(
             icon: Icons.article_outlined,
             title: '还没有发布过话题',
-            message: '你在社区发布的话题会显示在这里。',
+            message: widget.username==null?'你在社区发布的话题会显示在这里。':'暂无可见的公开话题。',
           )
         : Align(
             alignment: Alignment.topCenter,

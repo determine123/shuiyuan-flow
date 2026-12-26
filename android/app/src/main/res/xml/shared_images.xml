@@ -1,1 +1,1 @@
-<paths><cache-path name="images" path="shared-images/" /></paths>
+<paths><cache-path name="images" path="shared-images/" /><cache-path name="update" path="updates/" /></paths>

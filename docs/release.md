@@ -63,3 +63,9 @@ Release 说明必须包含：非官方声明、离线演示/真实接入条件�
 ## 合规
 
 本项目与上海交通大学水源社区官方无直接关联。未经许可，Release 不得包含真实站点数据或宣称已完成官方联调；源码交付不等于已提供五个平台的安装包。
+
+## 应用内更新（preview.2 起）
+
+沿用 v0.3.4 的本机签名，妥善备份原密钥，不得提交。同步修改 pubspec.yaml 与 lib/update_page.dart 的 flowVersion，递增 versionCode（大于 9）。先用同签名本机包创建 GitHub Release，再同步官网。临时构建机签名不同会停止上传。
+
+使用 vX.Y.Z 或 vX.Y.Z-preview.N，发布公开附件 shuiyuan-flow-<tag>-arm64.apk。核对 GitHub Releases API 中 digest 为 sha256，下载地址和官网一致。应用按版本号比较，正式版优先于同版本预览版。安装由系统确认。

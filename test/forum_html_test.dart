@@ -3,6 +3,23 @@ import 'package:shuiyuan_flow/forum_html.dart';
 
 void main() {
   group('prepareCooked', () {
+    test('可选为普通引用追加楼层入口，不重复插入原有链接', () {
+      const html =
+          '<aside class="quote" data-post="5"><blockquote>摘要</blockquote></aside>';
+      expect(prepareCooked(html, topicId: 9), html);
+      final result = prepareCooked(html, topicId: 9, linkQuotes: true);
+      expect(result, contains('<a href="/t/9/5">查看原楼层</a>'));
+      expect(prepareCooked(result, topicId: 9, linkQuotes: true), result);
+      const linked =
+          '<aside class="quote" data-post="5" data-topic="8"><a href="/t/slug/8/5">原帖</a></aside>';
+      expect(prepareCooked(linked, topicId: 9, linkQuotes: true), linked);
+      const cut =
+          '<aside class="quote" data-post="5"><blockquote>&lt;img src="x"</blockquote></aside>';
+      final truncated = prepareCooked(cut, topicId: 9, linkQuotes: true);
+      expect(truncated, contains(quoteTruncatedLabel));
+      expect('查看原楼层'.allMatches(truncated), hasLength(1));
+    });
+
     test('普通引用保留正文并移除 quote-controls', () {
       const html =
           '<p>正文</p>'
@@ -40,7 +57,10 @@ void main() {
           '<pre><code>&lt;div class=&quot;box&quot;&gt;demo&lt;/div&gt;</code></pre>'
           '</blockquote></aside>';
       final out = prepareCooked(html, topicId: 42);
-      expect(out, contains('&lt;div class=&quot;box&quot;&gt;demo&lt;/div&gt;'));
+      expect(
+        out,
+        contains('&lt;div class=&quot;box&quot;&gt;demo&lt;/div&gt;'),
+      );
       expect(out, isNot(contains('查看原楼层')));
     });
 
@@ -103,9 +123,15 @@ void main() {
     final proxy = Uri.parse('https://proxy.example.com');
 
     test('站内相对资源补全为绝对地址，未配置代理时直连水源', () {
-      const html = '<p><img src="/uploads/default/original/1X/a.png" alt="图"></p>';
+      const html =
+          '<p><img src="/uploads/default/original/1X/a.png" alt="图"></p>';
       final out = rewriteMediaUrls(html);
-      expect(out, contains('src="https://shuiyuan.sjtu.edu.cn/uploads/default/original/1X/a.png"'));
+      expect(
+        out,
+        contains(
+          'src="https://shuiyuan.sjtu.edu.cn/uploads/default/original/1X/a.png"',
+        ),
+      );
       expect(out, isNot(contains('/api/media')));
     });
 
@@ -118,10 +144,30 @@ void main() {
       final out = rewriteMediaUrls(html, proxy: proxy);
       String wrapped(String abs) =>
           'https://proxy.example.com/api/media?url=${Uri.encodeQueryComponent(abs)}';
-      expect(out, contains('src="${wrapped('https://shuiyuan.sjtu.edu.cn/uploads/a.png')}"'));
-      expect(out, contains('src="${wrapped('https://shuiyuan.sjtu.edu.cn/images/emoji/1.png')}"'));
-      expect(out, contains('src="${wrapped('https://shuiyuan.sjtu.edu.cn/user_avatar/shuiyuan/u/1.png')}"'));
-      expect(out, contains('src="${wrapped('https://shuiyuan.sjtu.edu.cn/assets/logo.svg')}"'));
+      expect(
+        out,
+        contains(
+          'src="${wrapped('https://shuiyuan.sjtu.edu.cn/uploads/a.png')}"',
+        ),
+      );
+      expect(
+        out,
+        contains(
+          'src="${wrapped('https://shuiyuan.sjtu.edu.cn/images/emoji/1.png')}"',
+        ),
+      );
+      expect(
+        out,
+        contains(
+          'src="${wrapped('https://shuiyuan.sjtu.edu.cn/user_avatar/shuiyuan/u/1.png')}"',
+        ),
+      );
+      expect(
+        out,
+        contains(
+          'src="${wrapped('https://shuiyuan.sjtu.edu.cn/assets/logo.svg')}"',
+        ),
+      );
     });
 
     test('非静态资源路径的站内地址只补全不代理', () {
@@ -135,7 +181,10 @@ void main() {
     test('外站图片保持绝对地址，查询串的 &amp; 正确往返', () {
       const html = '<img src="https://cdn.example.com/pic.png?x=1&amp;y=2">';
       final out = rewriteMediaUrls(html, proxy: proxy);
-      expect(out, contains('src="https://cdn.example.com/pic.png?x=1&amp;y=2"'));
+      expect(
+        out,
+        contains('src="https://cdn.example.com/pic.png?x=1&amp;y=2"'),
+      );
       expect(out, isNot(contains('/api/media')));
     });
 
@@ -157,8 +206,22 @@ void main() {
       final out = rewriteMediaUrls(html, proxy: proxy);
       expect(out, contains('poster="https://proxy.example.com/api/media?url='));
       expect(out, contains('src="https://proxy.example.com/api/media?url='));
-      expect(out, contains(Uri.encodeQueryComponent('https://shuiyuan.sjtu.edu.cn/uploads/poster.jpg')));
-      expect(out, contains(Uri.encodeQueryComponent('https://shuiyuan.sjtu.edu.cn/uploads/clip.mp4')));
+      expect(
+        out,
+        contains(
+          Uri.encodeQueryComponent(
+            'https://shuiyuan.sjtu.edu.cn/uploads/poster.jpg',
+          ),
+        ),
+      );
+      expect(
+        out,
+        contains(
+          Uri.encodeQueryComponent(
+            'https://shuiyuan.sjtu.edu.cn/uploads/clip.mp4',
+          ),
+        ),
+      );
     });
 
     test('不安全协议被移除，data:image 保留，其他 data/blob 拒绝', () {
@@ -167,7 +230,10 @@ void main() {
       expect(resolveMediaUrl('blob:https://shuiyuan.sjtu.edu.cn/abc'), isNull);
       expect(resolveMediaUrl('file:///etc/passwd'), isNull);
       expect(resolveMediaUrl('data:text/html,<script>'), isNull);
-      expect(resolveMediaUrl('data:image/png;base64,AAAA'), 'data:image/png;base64,AAAA');
+      expect(
+        resolveMediaUrl('data:image/png;base64,AAAA'),
+        'data:image/png;base64,AAAA',
+      );
       const html = '<img src="javascript:alert(1)" alt="x">';
       expect(rewriteMediaUrls(html), '<img alt="x">');
     });
@@ -196,7 +262,9 @@ void main() {
       expect(extractImageUrls(''), isEmpty);
       expect(extractImageUrls('<p>没有图片</p>'), isEmpty);
       expect(
-        extractImageUrls('<img class="emoji only-emoji" src="/images/emoji/a.png"><img alt="缺地址">'),
+        extractImageUrls(
+          '<img class="emoji only-emoji" src="/images/emoji/a.png"><img alt="缺地址">',
+        ),
         isEmpty,
       );
     });
@@ -208,7 +276,9 @@ void main() {
       expect(short.topicId, 42);
       expect(short.postNumber, 5);
 
-      final slug = parseFloorLink('/t/welcome-to-shuiyuan/42/5?u=alice#post_5')!;
+      final slug = parseFloorLink(
+        '/t/welcome-to-shuiyuan/42/5?u=alice#post_5',
+      )!;
       expect(slug.topicId, 42);
       expect(slug.postNumber, 5);
 
@@ -235,6 +305,106 @@ void main() {
       expect(parseFloorLink('/t/abc'), isNull);
       expect(parseFloorLink('/u/alice'), isNull);
       expect(parseFloorLink(''), isNull);
+    });
+  });
+
+  group('站内跳转', () {
+    test('同源协议相对链接、楼层锚点与末楼', () {
+      expect(
+        parseFloorLink('//shuiyuan.sjtu.edu.cn/t/42#post_12')!.postNumber,
+        12,
+      );
+      expect(parseFloorLink('/t/示例/42/#post_12')!.postNumber, 12);
+      expect(parseFloorLink('/t/42/last')!.postNumber, -1);
+      expect(parseFloorLink('/t/话题/42/last?u=example')!.postNumber, -1);
+      expect(parseFloorLink('/t/42/3#post_5')!.postNumber, 3);
+      expect(
+        parseFloorLink('https://shuiyuan.sjtu.edu.cn:443/t/1')!.topicId,
+        1,
+      );
+      expect(
+        parseFloorLink(
+          '//demo.invalid:8443/t/1',
+          origin: 'https://demo.invalid:8443',
+        )!.topicId,
+        1,
+      );
+    });
+
+    test('拒绝无效编号和未支持的子路径', () {
+      for (final url in [
+        '/t/0',
+        '/t/0/2',
+        '/t/-1/2',
+        '/t/3/0',
+        '/t/3/-1',
+        '/t/test/12/0',
+        '/t/test/12/nope',
+        '/t/25#post_0',
+        '/t/5//2',
+        '/t/1/2/3',
+        '/t/slug/1/2/3',
+        '/t/2/last/more',
+      ]) {
+        expect(parseFloorLink(url), isNull, reason: url);
+      }
+    });
+
+    test('解析分类、用户、标签、搜索与站内导航', () {
+      final examples = <String, (ForumLinkKind, String)>{
+        '/c/42': (ForumLinkKind.category, '42'),
+        '/c/life/': (ForumLinkKind.category, 'life'),
+        '/c/life/12': (ForumLinkKind.category, '12'),
+        '/c/life/books/3': (ForumLinkKind.category, '3'),
+        '/tag/%E4%B9%A6': (ForumLinkKind.tag, '书'),
+        '/tags/dart': (ForumLinkKind.tag, 'dart'),
+        '/u/%E5%90%8C%E5%AD%A6': (ForumLinkKind.user, '同学'),
+        '/search?q=a+b%2Bc': (ForumLinkKind.search, 'a b+c'),
+        '/search': (ForumLinkKind.search, ''),
+        '//shuiyuan.sjtu.edu.cn/latest': (ForumLinkKind.latest, ''),
+        '/new': (ForumLinkKind.newest, ''),
+        '/categories': (ForumLinkKind.categories, ''),
+        '/notifications': (ForumLinkKind.notifications, ''),
+      };
+      for (final e in examples.entries) {
+        final link = parseForumLink(e.key)!;
+        expect((link.kind, link.value), e.value, reason: e.key);
+      }
+    });
+
+    test('拒绝伪造来源、凭据、危险路径段和错误编码', () {
+      for (final host in [
+        'https://shuiyuan.sjtu.edu.cn:444',
+        '//shuiyuan.sjtu.edu.cn:444',
+        'https://u@shuiyuan.sjtu.edu.cn',
+        'https://@shuiyuan.sjtu.edu.cn',
+        'http://shuiyuan.sjtu.edu.cn',
+        '//shuiyuan.sjtu.edu.cn.evil.invalid',
+      ]) {
+        expect(parseForumLink('$host/tag/topic'), isNull, reason: host);
+        expect(parseFloorLink('$host/t/12'), isNull, reason: host);
+      }
+      for (final url in [
+        '/u/.',
+        '/u/%2E%2e',
+        '/tags/../latest',
+        '/u/%2e%2E/t/3',
+        '/u/alice%5cposts',
+        '/tag/a%2Fb',
+        '/tags/%252F',
+        '/tag/a%00b',
+        '/tag/%FF',
+        '/search?q=%FF',
+        '/u/name/summary',
+        '/c/abc/0',
+        '/c/abc/def',
+        '/notifications/extra',
+        '/login',
+        '/user-api-key/new',
+      ]) {
+        expect(parseForumLink(url), isNull, reason: url);
+        expect(parseFloorLink(url), isNull, reason: url);
+      }
     });
   });
 }
