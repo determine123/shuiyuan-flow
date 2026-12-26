@@ -228,7 +228,7 @@ Future<void> openForumLink(BuildContext context, AppState state, String raw, {
 }) async {
   final url = raw.trim();
   if (url.isEmpty) return;
-  final target = currentTopicId != null && url.startsWith('#post_')
+  final target = currentTopicId != null && (url.startsWith('#post_') || url.startsWith('#post-'))
       ? '/t/$currentTopicId$url' : url;
   final ref = parseFloorLink(target, origin: communityOrigin);
   if (ref != null) {
@@ -2333,6 +2333,18 @@ class _ThreadPageState extends State<ThreadPage> {
 
   /// 跳楼：目标楼层已加载则直接滚动定位；否则请求 `/t/<id>/<postNumber>.json`
   /// 取回目标附近的一段帖子，合并后滚动并高亮目标楼层。
+  Future<void> _followFloor(int from,int to) async {
+    if(_jumping || from==to)return;
+    await _jumpTo(to);
+    if(!mounted || _highlight!=to)return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('已定位到第 $to 楼'),
+        action:SnackBarAction(label:'返回第 $from 楼',onPressed:(){
+          if(mounted)_jumpTo(from);
+        })));
+  }
+
   Future<void> _jumpTo(int floor) async {
     if (_jumping) return;
     if (floor < 1 || floor > highest) {
@@ -3007,7 +3019,7 @@ class _ThreadPageState extends State<ThreadPage> {
                                   clipBehavior: Clip.antiAlias,
                                   child: InkWell(
                                     customBorder: const StadiumBorder(),
-                                    onTap: () => _jumpTo(p.replyToPostNumber!),
+                                    onTap: () => _followFloor(p.number,p.replyToPostNumber!),
                                     child: Padding(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 8,
@@ -3116,7 +3128,7 @@ class _ThreadPageState extends State<ThreadPage> {
                 onTapUrl: (url) async {
                   await openForumLink(context,widget.state,url,
                     currentTopicId:_topic.id,
-                    jump:(floor)=>_jumpTo(floor == -1 ? highest : floor));
+                    jump:(floor)=>_followFloor(p.number,floor == -1 ? highest : floor));
                   return true;
                 },
                 factoryBuilder: () => CommunityWidgetFactory(

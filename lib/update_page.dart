@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -5,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
-const flowVersion = '0.3.5-preview.2';
+const flowVersion = '0.3.5-preview.3';
 const _channel = MethodChannel('flow/update');
 const _repo = 'determine123/shuiyuan-flow';
 
@@ -29,6 +30,49 @@ bool newerFlowVersion(String candidate, String current) {
   return false;
 }
 
+/// 仅在服务器确认分段范围后追加。忽略 Range 返回 200 时从头写入。
+Future<void> downloadUpdate(
+  http.Client client,
+  Uri url,
+  File temp,
+  int size,
+  void Function(int) progress,
+) async {
+  var offset = await temp.exists() ? await temp.length() : 0;
+  if (offset >= size) offset = 0;
+  final request = http.Request('GET', url);
+  if (offset > 0) request.headers['Range'] = 'bytes=$offset-';
+  final response = await client
+      .send(request)
+      .timeout(const Duration(seconds: 20));
+  if (response.statusCode == 200) {
+    offset = 0;
+  } else if (response.statusCode != 206 ||
+      response.headers['content-range'] != 'bytes $offset-${size - 1}/$size') {
+    await response.stream.listen(null).cancel();
+    if (response.statusCode == 416 || response.statusCode == 206) {
+      if (await temp.exists()) await temp.delete();
+    }
+    throw HttpException('下载响应无效（HTTP ${response.statusCode}），请重试');
+  }
+  final sink = temp.openWrite(
+    mode: offset > 0 ? FileMode.append : FileMode.write,
+  );
+  try {
+    await sink.addStream(
+      response.stream.timeout(const Duration(seconds: 25)).map((chunk) {
+        offset += chunk.length;
+        if (offset > size) throw const FormatException();
+        progress(offset);
+        return chunk;
+      }),
+    );
+  } finally {
+    await sink.close();
+  }
+  if (offset != size) throw const FormatException();
+}
+
 class UpdatePage extends StatefulWidget {
   const UpdatePage({super.key});
   @override
@@ -41,6 +85,9 @@ class _UpdatePageState extends State<UpdatePage> {
   int size = 0, received = 0;
   bool busy = true, ready = false;
   File? file;
+  File get partial => File('${file!.path}.$digest.part');
+  bool downloading = false, paused = false;
+  http.Client? transfer;
 
   @override
   void initState() {
@@ -50,6 +97,7 @@ class _UpdatePageState extends State<UpdatePage> {
 
   @override
   void dispose() {
+    transfer?.close();
     client.close();
     super.dispose();
   }
@@ -68,6 +116,10 @@ class _UpdatePageState extends State<UpdatePage> {
             headers: {'User-Agent': 'Shuiyuan-Flow'},
           )
           .timeout(const Duration(seconds: 18));
+      if (response.statusCode == 403 || response.statusCode == 429) {
+        status = 'GitHub 请求受限，请稍后重试';
+        return;
+      }
       if (response.statusCode != 200) throw const FormatException();
       String best = flowVersion;
       Map? chosen;
@@ -106,7 +158,13 @@ class _UpdatePageState extends State<UpdatePage> {
           await file!.length() == size &&
           await File('${file!.path}.digest').exists() &&
           await File('${file!.path}.digest').readAsString() == digest;
-      status = ready ? '已缓存更新，可继续安装' : '发现新版本';
+      received = await partial.exists() ? await partial.length() : 0;
+      if (received >= size) received = 0;
+      status = ready
+          ? '已缓存更新，可继续安装'
+          : received > 0
+          ? '发现未完成的下载'
+          : '发现新版本';
     } catch (_) {
       status = '检查失败，请检查网络后重试';
     } finally {
@@ -117,7 +175,8 @@ class _UpdatePageState extends State<UpdatePage> {
   Future<void> install() async {
     setState(() {
       busy = true;
-      received = 0;
+      paused = false;
+      downloading = !ready;
       status = ready ? '正在校验…' : '正在下载…';
     });
     try {
@@ -127,31 +186,21 @@ class _UpdatePageState extends State<UpdatePage> {
           'github.com',
           '/$_repo/releases/download/$version/shuiyuan-flow-$version-arm64.apk',
         );
-        final response = await client
-            .send(http.Request('GET', url))
-            .timeout(const Duration(seconds: 20));
-        if (response.statusCode != 200) throw const FormatException();
-        final temp = File('${target.path}.part');
-        final sink = temp.openWrite();
-        try {
-          await for (final bytes in response.stream.timeout(
-            const Duration(seconds: 25),
-          )) {
-            received += bytes.length;
-            if (received > size || !mounted) throw const FormatException();
-            sink.add(bytes);
-            setState(() {});
-          }
-        } finally {
-          await sink.close();
-        }
-        if (received != size) throw const FormatException();
-        await temp.rename(target.path);
+        transfer = http.Client();
+        await downloadUpdate(transfer!, url, partial, size, (n) {
+          if (!mounted || paused) throw const FormatException();
+          setState(() => received = n);
+        });
+        if (!mounted || paused) return;
+        await partial.rename(target.path);
         await File('${target.path}.digest').writeAsString(digest);
         ready = true;
       }
       if (!mounted) return;
-      setState(() => status = '正在校验安装包…');
+      setState(() {
+        downloading = false;
+        status = '正在校验安装包…';
+      });
       final launched = await _channel.invokeMethod<bool>('install', {
         'version': version.substring(1),
         'digest': digest,
@@ -159,10 +208,25 @@ class _UpdatePageState extends State<UpdatePage> {
       status = launched == true ? '请在系统安装窗口确认' : '允许源流安装应用后，返回点「继续安装」';
     } on PlatformException catch (e) {
       status = e.message ?? '安装失败';
-      if (status.contains('校验失败')) ready = false;
+      if (status.contains('校验失败') || status.contains('无法识别')) {
+        ready = false;
+        received = 0;
+        final marker = File('${file!.path}.digest');
+        if (await marker.exists()) await marker.delete();
+      }
+    } on TimeoutException {
+      status = '连接超时，重试时将尝试续传';
+    } on HttpException catch (e) {
+      status = e.message;
+    } on FileSystemException {
+      status = '无法写入安装包，请检查剩余空间';
     } catch (_) {
       status = '下载失败，请检查网络与存储空间后重试';
     } finally {
+      transfer?.close();
+      transfer = null;
+      downloading = false;
+      if (paused) status = '已暂停，继续时将尝试续传';
       if (mounted) setState(() => busy = false);
     }
   }
@@ -183,6 +247,22 @@ class _UpdatePageState extends State<UpdatePage> {
             child: Text('$version · ${(size / 1048576).toStringAsFixed(1)} MB'),
           ),
         const SizedBox(height: 16),
+        if (!ready && received > 0 && size > 0)
+          Center(
+            child: Text(
+              '${(received * 100 / size).clamp(0, 100).toStringAsFixed(1)}% · ${(received / 1048576).toStringAsFixed(1)} MB',
+            ),
+          ),
+        if (downloading)
+          TextButton(
+            onPressed: paused
+                ? null
+                : () {
+                    setState(() => paused = true);
+                    transfer?.close();
+                  },
+            child: Text(paused ? '正在暂停…' : '暂停下载'),
+          ),
         if (busy)
           LinearProgressIndicator(value: received > 0 ? received / size : null)
         else
@@ -193,11 +273,15 @@ class _UpdatePageState extends State<UpdatePage> {
                   ? '重新检查'
                   : ready
                   ? '继续安装'
+                  : received > 0
+                  ? '继续下载'
                   : '下载并安装',
             ),
           ),
         const SizedBox(height: 18),
-        const Text('从源流 GitHub 发布页获取正式版及预览版。下载完成后校验文件和应用签名，安装需系统确认。下载期间请留在本页。'),
+        const Text(
+          '从源流 GitHub 发布页获取正式版及预览版。下载完成后校验文件和应用签名，安装需系统确认。中断后可尝试续传，服务器不支持时从头下载。',
+        ),
         if (version.isNotEmpty)
           Padding(padding: const EdgeInsets.only(top: 20), child: Text(notes)),
       ],

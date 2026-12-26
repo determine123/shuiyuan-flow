@@ -199,6 +199,10 @@ FloorRef? parseFloorLink(
     final floor = _positive(parts.last);
     return floor == null ? null : FloorRef(id, floor);
   }
+  if (uri.fragment.startsWith('post-')) {
+    final floor = _positive(uri.fragment.substring(5));
+    return floor == null ? null : FloorRef(id, floor);
+  }
   if (uri.fragment.startsWith('post_')) {
     final floor = _positive(uri.fragment.substring(5));
     return floor == null ? null : FloorRef(id, floor);
@@ -226,6 +230,7 @@ ForumLink? parseForumLink(
           : ForumLink(ForumLinkKind.category, id);
     case ['tag' || 'tags', final tag]:
       return ForumLink(ForumLinkKind.tag, tag);
+    case ['u', final name, 'activity', 'topics']:
     case ['u', final name]:
       return ForumLink(ForumLinkKind.user, name);
     case ['search']:
@@ -234,6 +239,9 @@ ForumLink? parseForumLink(
       } on FormatException {
         return null;
       }
+    case ['c', final slug, final id, 'l', 'latest']:
+      if (slug.isEmpty || _positive(id) == null) return null;
+      return ForumLink(ForumLinkKind.category, id);
     case ['latest']:
       return const ForumLink(ForumLinkKind.latest);
     case ['new']:
