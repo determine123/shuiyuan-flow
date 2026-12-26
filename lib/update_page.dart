@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
-const flowVersion = '0.3.5-preview.3';
+const flowVersion = '0.3.5-preview.4';
 const _channel = MethodChannel('flow/update');
 const _repo = 'determine123/shuiyuan-flow';
 
@@ -36,25 +36,37 @@ Future<void> downloadUpdate(
   Uri url,
   File temp,
   int size,
-  void Function(int) progress,
-) async {
+  void Function(int) progress, {
+  bool Function()? cancelled,
+  void Function(bool resumed)? onResponse,
+}) async {
   var offset = await temp.exists() ? await temp.length() : 0;
-  if (offset >= size) offset = 0;
+  if (offset == size) {
+    progress(size);
+    return;
+  }
+  if (offset > size) offset = 0;
+  if (cancelled?.call() == true) return;
   final request = http.Request('GET', url);
   if (offset > 0) request.headers['Range'] = 'bytes=$offset-';
   final response = await client
       .send(request)
       .timeout(const Duration(seconds: 20));
+  if (cancelled?.call() == true) {
+    await response.stream.listen(null).cancel();
+    return;
+  }
   if (response.statusCode == 200) {
     offset = 0;
   } else if (response.statusCode != 206 ||
       response.headers['content-range'] != 'bytes $offset-${size - 1}/$size') {
     await response.stream.listen(null).cancel();
-    if (response.statusCode == 416 || response.statusCode == 206) {
+    if (response.statusCode == 416) {
       if (await temp.exists()) await temp.delete();
     }
     throw HttpException('下载响应无效（HTTP ${response.statusCode}），请重试');
   }
+  onResponse?.call(offset > 0);
   final sink = temp.openWrite(
     mode: offset > 0 ? FileMode.append : FileMode.write,
   );
@@ -159,7 +171,7 @@ class _UpdatePageState extends State<UpdatePage> {
           await File('${file!.path}.digest').exists() &&
           await File('${file!.path}.digest').readAsString() == digest;
       received = await partial.exists() ? await partial.length() : 0;
-      if (received >= size) received = 0;
+      if (received > size) received = 0;
       status = ready
           ? '已缓存更新，可继续安装'
           : received > 0
@@ -187,10 +199,27 @@ class _UpdatePageState extends State<UpdatePage> {
           '/$_repo/releases/download/$version/shuiyuan-flow-$version-arm64.apk',
         );
         transfer = http.Client();
-        await downloadUpdate(transfer!, url, partial, size, (n) {
-          if (!mounted || paused) throw const FormatException();
-          setState(() => received = n);
-        });
+        await downloadUpdate(
+          transfer!,
+          url,
+          partial,
+          size,
+          (n) {
+            if (!mounted || paused) throw const FormatException();
+            setState(() => received = n);
+          },
+          cancelled: () => paused || !mounted,
+          onResponse: (resumed) {
+            setState(() {
+              status = resumed
+                  ? '正在断点续传…'
+                  : received > 0
+                  ? '服务器从头传输，正在重新下载…'
+                  : '正在下载…';
+              if (!resumed) received = 0;
+            });
+          },
+        );
         if (!mounted || paused) return;
         await partial.rename(target.path);
         await File('${target.path}.digest').writeAsString(digest);
@@ -226,7 +255,15 @@ class _UpdatePageState extends State<UpdatePage> {
       transfer?.close();
       transfer = null;
       downloading = false;
-      if (paused) status = '已暂停，继续时将尝试续传';
+      if (!ready) {
+        try {
+          received = await partial.exists() ? await partial.length() : 0;
+          if (received > size) received = 0;
+        } on FileSystemException {
+          received = 0;
+        }
+      }
+      if (paused) status = received > 0 ? '已暂停，进度已保存' : '已暂停，尚未收到数据';
       if (mounted) setState(() => busy = false);
     }
   }
@@ -253,6 +290,42 @@ class _UpdatePageState extends State<UpdatePage> {
               '${(received * 100 / size).clamp(0, 100).toStringAsFixed(1)}% · ${(received / 1048576).toStringAsFixed(1)} MB',
             ),
           ),
+        if (!busy && !ready && received > 0) ...[
+          LinearProgressIndicator(value: received / size),
+          TextButton(
+            onPressed: () async {
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('清除下载进度？'),
+                  content: const Text('仅移除本次更新的临时文件，保留应用数据。'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: const Text('取消'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: const Text('清除'),
+                    ),
+                  ],
+                ),
+              );
+              if (ok != true || !mounted) return;
+              setState(() => busy = true);
+              try {
+                if (await partial.exists()) await partial.delete();
+                received = 0;
+                status = '已清除进度，可重新下载';
+              } on FileSystemException {
+                status = '清除失败，请稍后重试';
+              } finally {
+                if (mounted) setState(() => busy = false);
+              }
+            },
+            child: const Text('清除下载进度'),
+          ),
+        ],
         if (downloading)
           TextButton(
             onPressed: paused

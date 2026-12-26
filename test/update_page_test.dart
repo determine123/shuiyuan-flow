@@ -51,4 +51,49 @@ void main() {
       }
     });
   }
+  test('请求中暂停不会被服务端的 200 清空旧进度，重新进入后续传', () async {
+    final dir = await Directory.systemTemp.createTemp();
+    addTearDown(() => dir.delete(recursive: true));
+    final f = File('${dir.path}/update.part');
+    await f.writeAsString('ab');
+    final url = Uri.parse('https://example.org/app');
+    var paused = false;
+    await downloadUpdate(
+      MockClient((request) async {
+        paused = true;
+        return http.Response('abcd', 200);
+      }),
+      url,
+      f,
+      4,
+      (_) {},
+      cancelled: () => paused,
+    );
+    expect(await f.readAsString(), 'ab');
+    var resumed = false;
+    await downloadUpdate(
+      MockClient((request) async {
+        expect(request.headers['range'], 'bytes=2-');
+        return http.Response(
+          'cd',
+          206,
+          headers: {'content-range': 'bytes 2-3/4'},
+        );
+      }),
+      url,
+      f,
+      4,
+      (_) {},
+      onResponse: (v) => resumed = v,
+    );
+    expect(resumed, isTrue);
+    expect(await f.readAsString(), 'abcd');
+    await downloadUpdate(
+      MockClient((_) async => throw StateError('不应重新下载')),
+      url,
+      f,
+      4,
+      (_) {},
+    );
+  });
 }

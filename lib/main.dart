@@ -1078,6 +1078,19 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  bool _isForumAddress(String text){
+    final value=text.trim();
+    return (value.startsWith('/')||value.startsWith('https://')) &&
+        (parseFloorLink(value)!=null||parseForumLink(value)!=null);
+  }
+
+  void _openAddress(String value){
+    debounce?.cancel();
+    _searchFocus.unfocus();
+    setState(()=>search.text=query);
+    openForumLink(context,widget.state,value);
+  }
+
   Widget _searchField(BuildContext context, {bool compact = false}) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -1093,6 +1106,7 @@ class _HomePageState extends State<HomePage> {
     );
     return TextField(
       key: const Key('search'),
+      textInputAction: TextInputAction.search,
       controller: search,
       focusNode: _searchFocus,
       decoration: InputDecoration(
@@ -1100,7 +1114,9 @@ class _HomePageState extends State<HomePage> {
         prefixIcon: const Icon(Icons.search, size: 21),
         prefixIconColor: scheme.onSurfaceVariant,
         suffixIconColor: scheme.onSurfaceVariant,
-        suffixIcon: query.isEmpty
+        suffixIcon: _isForumAddress(search.text)
+          ? IconButton(tooltip:'在源流打开',icon:const Icon(Icons.arrow_forward_rounded),onPressed:()=>_openAddress(search.text))
+          : query.isEmpty
             ? (desktopShortcutsPlatform
                   ? Padding(
                       padding: const EdgeInsets.only(right: 10),
@@ -1127,6 +1143,8 @@ class _HomePageState extends State<HomePage> {
       ),
       onChanged: (v) {
         debounce?.cancel();
+        setState((){});
+        if(_isForumAddress(v))return;
         debounce = Timer(const Duration(milliseconds: 350), () {
           query = v.trim();
           if (query.isNotEmpty) tag = null;
@@ -1134,6 +1152,7 @@ class _HomePageState extends State<HomePage> {
         });
       },
       onSubmitted: (v) {
+        if(_isForumAddress(v)){_openAddress(v);return;}
         debounce?.cancel();
         query = v.trim();
         if (query.isNotEmpty) tag = null;
@@ -2413,12 +2432,17 @@ class _ThreadPageState extends State<ThreadPage> {
   }
 
   Future<void> _openJumpDialog() async {
-    final floor = await showDialog<int>(
+    final floor = await showDialog<Object>(
       context: context,
       builder: (_) => _JumpFloorDialog(highest: highest, resume: _resumeFloor),
     );
     if (!mounted || floor == null) return;
-    await _jumpTo(floor);
+    if(floor is String){
+      await openForumLink(context,widget.state,floor,currentTopicId:_topic.id,
+        jump:(n)=>_jumpTo(n==-1?highest:n));
+    }else if(floor is int){
+      await _jumpTo(floor);
+    }
   }
 
   /// 点赞状态来自 `actions_summary`（id=2）的 `acted`；站点不允许取消点赞，
@@ -3202,7 +3226,12 @@ class _JumpFloorDialogState extends State<_JumpFloorDialog> {
   }
 
   void submit() {
-    final value = int.tryParse(controller.text.trim());
+    final raw=controller.text.trim();
+    if(parseFloorLink(raw)!=null){
+      Navigator.pop(context,raw);
+      return;
+    }
+    final value = int.tryParse(raw.startsWith('#')?raw.substring(1):raw);
     if (value == null || value < 1 || value > widget.highest) {
       setState(() => errorText = '请输入 1–${widget.highest} 之间的楼层号');
       return;
@@ -3220,7 +3249,13 @@ class _JumpFloorDialogState extends State<_JumpFloorDialog> {
       autofocus: true,
       keyboardType: TextInputType.number,
       decoration: InputDecoration(
-        hintText: '输入楼层号（1–${widget.highest}）',
+        hintText: '楼层号或粘贴水源话题链接',
+        suffixIcon: IconButton(tooltip:'粘贴链接',icon:const Icon(Icons.content_paste),onPressed:()async{
+          final data=await Clipboard.getData(Clipboard.kTextPlain);
+          if(!mounted)return;
+          controller.text=data?.text?.trim()??'';
+          submit();
+        }),
         errorText: errorText,
       ),
       onSubmitted: (_) => submit(),

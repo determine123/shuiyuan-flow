@@ -21,7 +21,7 @@
 
 ## 下载安装
 
-[下载 v0.3.5-preview.3 预览版](https://github.com/determine123/shuiyuan-flow/releases/tag/v0.3.5-preview.3) · preview.2 可从「我的 → 应用更新」升级，尚未完成真机验证。
+[下载 v0.3.5-preview.4 预览版](https://github.com/determine123/shuiyuan-flow/releases/tag/v0.3.5-preview.4) · preview.2 和 preview.3 可从「我的 → 应用更新」升级，尚未完成真机验证。
 
 上一版 `v0.3.4` · [GitHub Releases](https://github.com/determine123/shuiyuan-flow/releases) · [更新日志](CHANGELOG.md) · [GPL-3.0 开源](LICENSE)
 
@@ -126,7 +126,7 @@ node server.mjs
 
 ## 验证状态
 
-- v0.3.5-preview.3 支持站内跳转和「我的 → 应用更新」。185 项 Flutter 测试、13 项 Node 测试通过。更新安装尚未真机验证。
+- v0.3.5-preview.4 支持站内跳转和「我的 → 应用更新」。187 项 Flutter 测试、13 项 Node 测试通过。更新安装尚未真机验证。
 
 - v0.3.4 全站新帖分页和图片重试已通过本地模拟请求测试。尚未联调真实站点或在安卓真机验证。
 
