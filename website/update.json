@@ -1,0 +1,14 @@
+[
+  {
+    "tag_name": "v0.3.5-preview.5",
+    "body": "- 检查更新优先读取源流官网，失败后尝试仓库静态清单和 GitHub API。限流期间暂停重复 API 请求，离线时明确标记上次结果。\n- 暂停下载后按已写入字节恢复。遇到网页响应或长度异常时保留原有断点。\n- 旧版若检查受限，请下载下方同签名 APK 覆盖安装，无需卸载 preview.4。安装后打开「我的 → 应用更新」查看版本来源。",
+    "assets": [
+      {
+        "name": "shuiyuan-flow-v0.3.5-preview.5-arm64.apk",
+        "size": 21301202,
+        "digest": "sha256:bfc83e60628b4c10c39f694726951a473906b80d64a34d43863115608075f6ab",
+        "browser_download_url": "https://github.com/determine123/shuiyuan-flow/releases/download/v0.3.5-preview.5/shuiyuan-flow-v0.3.5-preview.5-arm64.apk"
+      }
+    ]
+  }
+]

@@ -4,9 +4,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 
-const flowVersion = '0.3.5-preview.4';
+const flowVersion = '0.3.5-preview.5';
 const _channel = MethodChannel('flow/update');
 const _repo = 'determine123/shuiyuan-flow';
 
@@ -28,6 +29,93 @@ bool newerFlowVersion(String candidate, String current) {
     if (a[i] != b[i]) return a[i] > b[i];
   }
   return false;
+}
+
+typedef UpdateInfo = ({Map release, String source});
+
+Map _latest(String body) {
+  Map? result;
+  for (final r in jsonDecode(body) as List) {
+    final tag = r['tag_name'];
+    if (r['draft'] == true ||
+        tag is! String ||
+        !tag.startsWith('v') ||
+        _parts(tag) == null ||
+        (result != null && !newerFlowVersion(tag, result['tag_name'])))
+      continue;
+    for (final a in r['assets']) {
+      if (a['name'] != 'shuiyuan-flow-$tag-arm64.apk') continue;
+      final size = a['size'];
+      if (size is! int ||
+          size < 1 ||
+          size > 200 * 1024 * 1024 ||
+          !RegExp(r'^sha256:[a-f0-9]{64}$').hasMatch(a['digest'] ?? ''))
+        throw const FormatException();
+      result = {
+        'tag_name': tag,
+        'body': r['body'] as String? ?? '',
+        'assets': [a],
+      };
+      break;
+    }
+  }
+  if (result == null) throw const FormatException();
+  return result;
+}
+
+Future<UpdateInfo> checkFlowUpdate(http.Client client) async {
+  final prefs = await SharedPreferences.getInstance();
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final query = {'t': '$now'};
+  final sources = {
+    '源流官网': Uri.https(
+      'determine123.github.io',
+      '/shuiyuan-flow/update.json',
+      query,
+    ),
+    '仓库清单': Uri.https(
+      'raw.githubusercontent.com',
+      '/$_repo/main/website/update.json',
+      query,
+    ),
+    'GitHub API': Uri.https('api.github.com', '/repos/$_repo/releases'),
+  };
+  var limited = (prefs.getInt('flow.apiRetry') ?? 0) > now;
+  for (final e in sources.entries) {
+    final api = e.key == 'GitHub API';
+    if (api && limited) continue;
+    try {
+      final response = await client
+          .get(e.value, headers: {'User-Agent': 'Shuiyuan-Flow'})
+          .timeout(const Duration(seconds: 6));
+      if (api && [403, 429].contains(response.statusCode)) {
+        limited = true;
+        final reset = int.tryParse(response.headers['x-ratelimit-reset'] ?? '');
+        final delay =
+            int.tryParse(response.headers['retry-after'] ?? '') ?? 900;
+        await prefs.setInt(
+          'flow.apiRetry',
+          reset != null && reset * 1000 > now
+              ? reset * 1000
+              : now + delay * 1000,
+        );
+      }
+      if (response.statusCode != 200) continue;
+      final release = _latest(utf8.decode(response.bodyBytes));
+      try {
+        await prefs.setString('flow.manifest', jsonEncode([release]));
+      } catch (_) {}
+      return (release: release, source: e.key);
+    } on Exception {
+      continue;
+    } on TypeError {
+      continue;
+    }
+  }
+  final saved = prefs.getString('flow.manifest');
+  if (saved != null) return (release: _latest(saved), source: '本地缓存');
+  if (limited) throw const HttpException('官网暂不可用，GitHub 已限流，请稍后重试');
+  throw const FormatException();
 }
 
 /// 仅在服务器确认分段范围后追加。忽略 Range 返回 200 时从头写入。
@@ -66,21 +154,34 @@ Future<void> downloadUpdate(
     }
     throw HttpException('下载响应无效（HTTP ${response.statusCode}），请重试');
   }
+  if ((response.contentLength != null &&
+          response.contentLength != size - offset) ||
+      (response.headers['content-type'] ?? '').toLowerCase().contains(
+        'text/html',
+      )) {
+    await response.stream.listen(null).cancel();
+    throw const HttpException('安装包响应异常，已保留进度');
+  }
   onResponse?.call(offset > 0);
-  final sink = temp.openWrite(
-    mode: offset > 0 ? FileMode.append : FileMode.write,
-  );
+  RandomAccessFile? sink;
   try {
-    await sink.addStream(
-      response.stream.timeout(const Duration(seconds: 25)).map((chunk) {
-        offset += chunk.length;
-        if (offset > size) throw const FormatException();
-        progress(offset);
-        return chunk;
-      }),
-    );
+    await for (final chunk in response.stream.timeout(
+      const Duration(seconds: 25),
+    )) {
+      if (cancelled?.call() == true) return;
+      if (chunk.isEmpty) continue;
+      if (offset + chunk.length > size) throw const FormatException();
+      sink ??= await temp.open(
+        mode: offset > 0 ? FileMode.append : FileMode.write,
+      );
+      await sink.writeFrom(chunk);
+      offset += chunk.length;
+      if (cancelled?.call() == true) return;
+      progress(offset);
+      if (cancelled?.call() == true) return;
+    }
   } finally {
-    await sink.close();
+    await sink?.close();
   }
   if (offset != size) throw const FormatException();
 }
@@ -93,7 +194,7 @@ class UpdatePage extends StatefulWidget {
 
 class _UpdatePageState extends State<UpdatePage> {
   final client = http.Client();
-  String status = '正在检查 GitHub 发布版本…', version = '', digest = '', notes = '';
+  String source = '', status = '正在检查更新…', version = '', digest = '', notes = '';
   int size = 0, received = 0;
   bool busy = true, ready = false;
   File? file;
@@ -118,51 +219,24 @@ class _UpdatePageState extends State<UpdatePage> {
     setState(() {
       busy = true;
       version = '';
+      source = '';
+      received = 0;
       ready = false;
       status = '正在检查更新…';
     });
     try {
-      final response = await client
-          .get(
-            Uri.https('api.github.com', '/repos/$_repo/releases'),
-            headers: {'User-Agent': 'Shuiyuan-Flow'},
-          )
-          .timeout(const Duration(seconds: 18));
-      if (response.statusCode == 403 || response.statusCode == 429) {
-        status = 'GitHub 请求受限，请稍后重试';
+      final info = await checkFlowUpdate(client);
+      if (!mounted) return;
+      source = info.source;
+      final best = info.release['tag_name'] as String;
+      if (!newerFlowVersion(best, flowVersion)) {
+        status = source == '本地缓存' ? '无法联网确认最新版本，请稍后重试' : '已是最新可用版本';
         return;
       }
-      if (response.statusCode != 200) throw const FormatException();
-      String best = flowVersion;
-      Map? chosen;
-      for (final r in jsonDecode(utf8.decode(response.bodyBytes)) as List) {
-        final tag = r['tag_name'] as String;
-        if (r['draft'] == true ||
-            !tag.startsWith('v') ||
-            !newerFlowVersion(tag, best))
-          continue;
-        for (final asset in r['assets']) {
-          if (asset['name'] == 'shuiyuan-flow-$tag-arm64.apk') {
-            chosen = asset;
-            best = tag;
-            notes = r['body'] ?? '';
-            break;
-          }
-        }
-      }
-      if (chosen == null) {
-        status = '已是最新可用版本';
-        return;
-      }
-      digest = (chosen['digest'] ?? '').toString();
-      size = chosen['size'] as int;
-      if (!RegExp(r'^sha256:[a-f0-9]{64}$').hasMatch(digest) ||
-          size < 1 ||
-          size > 200 * 1024 * 1024) {
-        status = '版本缺少有效校验信息，已停止更新';
-        return;
-      }
-      digest = digest.substring(7);
+      final chosen = info.release['assets'][0];
+      notes = info.release['body'];
+      digest = (chosen['digest'] as String).substring(7);
+      size = chosen['size'];
       file = File((await _channel.invokeMethod<String>('path'))!);
       version = best;
       ready =
@@ -177,6 +251,8 @@ class _UpdatePageState extends State<UpdatePage> {
           : received > 0
           ? '发现未完成的下载'
           : '发现新版本';
+    } on HttpException catch (e) {
+      status = e.message;
     } catch (_) {
       status = '检查失败，请检查网络后重试';
     } finally {
@@ -199,6 +275,7 @@ class _UpdatePageState extends State<UpdatePage> {
           '/$_repo/releases/download/$version/shuiyuan-flow-$version-arm64.apk',
         );
         transfer = http.Client();
+        final clock = Stopwatch()..start();
         await downloadUpdate(
           transfer!,
           url,
@@ -206,7 +283,12 @@ class _UpdatePageState extends State<UpdatePage> {
           size,
           (n) {
             if (!mounted || paused) throw const FormatException();
-            setState(() => received = n);
+            if (received == 0 ||
+                n == size ||
+                clock.elapsedMilliseconds >= 150) {
+              clock.reset();
+              setState(() => received = n);
+            }
           },
           cancelled: () => paused || !mounted,
           onResponse: (resumed) {
@@ -278,6 +360,12 @@ class _UpdatePageState extends State<UpdatePage> {
         const SizedBox(height: 18),
         const Center(child: Text('源流 · 当前版本 $flowVersion')),
         const SizedBox(height: 20),
+        if (source.isNotEmpty)
+          Center(
+            child: Text(source == '本地缓存' ? '网络检查失败，显示上次结果' : '版本来源 · $source'),
+          ),
+        if (source == '本地缓存' && !busy && version.isNotEmpty)
+          TextButton(onPressed: check, child: const Text('重新联网检查')),
         Text(status, textAlign: TextAlign.center),
         if (version.isNotEmpty)
           Center(
@@ -353,7 +441,7 @@ class _UpdatePageState extends State<UpdatePage> {
           ),
         const SizedBox(height: 18),
         const Text(
-          '从源流 GitHub 发布页获取正式版及预览版。下载完成后校验文件和应用签名，安装需系统确认。中断后可尝试续传，服务器不支持时从头下载。',
+          '优先从源流官网检查更新，从 GitHub 下载。下载完成后校验文件和应用签名，安装需系统确认。中断后可尝试续传，服务器不支持时从头下载。',
         ),
         if (version.isNotEmpty)
           Padding(padding: const EdgeInsets.only(top: 20), child: Text(notes)),

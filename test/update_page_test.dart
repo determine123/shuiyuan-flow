@@ -1,4 +1,7 @@
 import 'dart:io';
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -7,6 +10,92 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shuiyuan_flow/update_page.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+  final manifest = jsonEncode([
+    {
+      'tag_name': 'v1.0.0',
+      'assets': [
+        {
+          'name': 'shuiyuan-flow-v1.0.0-arm64.apk',
+          'size': 4,
+          'digest': 'sha256:${'a' * 64}',
+        },
+      ],
+    },
+  ]);
+  test('官网成功时不访问 API', () async {
+    final result = await checkFlowUpdate(
+      MockClient((r) async {
+        expect(r.url.host, 'determine123.github.io');
+        return http.Response(manifest, 200);
+      }),
+    );
+    expect(result.source, '源流官网');
+  });
+  test('清单无效时切换仓库副本', () async {
+    final result = await checkFlowUpdate(
+      MockClient(
+        (r) async => http.Response(
+          r.url.host == 'raw.githubusercontent.com' ? manifest : '[]',
+          200,
+        ),
+      ),
+    );
+    expect(result.source, '仓库清单');
+  });
+  test('API 限流时标记缓存并跳过重复请求', () async {
+    var hits = 0;
+    final client = MockClient((r) async {
+      if (r.url.host != 'api.github.com') return http.Response('', 503);
+      hits++;
+      return hits == 1 ? http.Response(manifest, 200) : http.Response('', 403);
+    });
+    expect((await checkFlowUpdate(client)).source, 'GitHub API');
+    for (var i = 0; i < 2; i++) {
+      expect((await checkFlowUpdate(client)).source, '本地缓存');
+    }
+    expect(hits, 2);
+  });
+  test('分块写入后暂停并按磁盘长度继续', () async {
+    final dir = await Directory.systemTemp.createTemp();
+    addTearDown(() => dir.delete(recursive: true));
+    final f = File('${dir.path}/a.part');
+    var pause = false;
+    final url = Uri.https('example.org', '/a');
+    final client = MockClient.streaming(
+      (r, body) async => http.StreamedResponse(
+        Stream.fromIterable([
+          [1, 2],
+          [3, 4],
+        ]),
+        200,
+      ),
+    );
+    await downloadUpdate(
+      client,
+      url,
+      f,
+      4,
+      (n) => pause = true,
+      cancelled: () => pause,
+    );
+    expect(await f.readAsBytes(), [1, 2]);
+    await downloadUpdate(
+      MockClient((r) async {
+        expect(r.headers['range'], 'bytes=2-');
+        return http.Response.bytes(
+          [3, 4],
+          206,
+          headers: {'content-range': 'bytes 2-3/4'},
+        );
+      }),
+      url,
+      f,
+      4,
+      (_) {},
+    );
+    expect(await f.readAsBytes(), [1, 2, 3, 4]);
+  });
   test('版本按数字比较，同版本正式版优先且拒绝降级', () {
     expect(newerFlowVersion('v0.3.5', '0.3.5-preview.2'), isTrue);
     expect(newerFlowVersion('v0.3.5-preview.10', '0.3.5-preview.2'), isTrue);

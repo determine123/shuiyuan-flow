@@ -2,7 +2,13 @@
 
 源流 · Shuiyuan Flow 的版本变更记录。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，提交信息遵循 Conventional Commits，可由 `git cliff` 按 `cliff.toml` 生成（见 [发版流程](docs/release.md)）。
 
-版本号取自 `pubspec.yaml`（`0.3.5-preview.4+11`），Git tag 使用 `vX.Y.Z`。
+版本号取自 `pubspec.yaml`（`0.3.5-preview.5+12`），Git tag 使用 `vX.Y.Z`。
+
+## 0.3.5-preview.5 — 2026-12-27
+
+- 检查更新优先读取源流官网，失败后尝试仓库静态清单和 GitHub API。限流期间暂停重复 API 请求，离线时明确标记上次结果。
+- 暂停下载后按已写入字节恢复。遇到网页响应或长度异常时保留原有断点。
+- 旧版若检查受限，请下载下方同签名 APK 覆盖安装，无需卸载 preview.4。安装后打开「我的 → 应用更新」查看版本来源。
 
 ## 0.3.5-preview.4
 

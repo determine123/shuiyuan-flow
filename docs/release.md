@@ -69,3 +69,7 @@ Release 说明必须包含：非官方声明、离线演示/真实接入条件�
 沿用 v0.3.4 的本机签名，妥善备份原密钥，不得提交。同步修改 pubspec.yaml 与 lib/update_page.dart 的 flowVersion，递增 versionCode（大于 9）。先用同签名本机包创建 GitHub Release，再同步官网。临时构建机签名不同会停止上传。
 
 使用 vX.Y.Z 或 vX.Y.Z-preview.N，发布公开附件 shuiyuan-flow-<tag>-arm64.apk。核对 GitHub Releases API 中 digest 为 sha256，下载地址和官网一致。应用按版本号比较，正式版优先于同版本预览版。安装由系统确认。
+
+### Android 更新清单
+
+每次发布同步更新 website/update.json。按现有数组格式填入最新版本 tag_name、body 和 arm64 APK 的 name、size（字节）、digest（sha256: 加小写十六进制）、browser_download_url。核对 Release 附件和 Pages 清单一致。客户端优先使用该文件，过期清单会影响新版本发现。
