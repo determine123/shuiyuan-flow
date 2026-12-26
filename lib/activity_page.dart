@@ -20,7 +20,7 @@ class ActivityPage extends StatefulWidget {
 
 class _ActivityPageState extends State<ActivityPage> {
   List<ForumNotification> items = [];
-  final locallyRead = <int>{};
+  Set<int> get locallyRead => widget.state.readNotifications;
   bool loading = true;
   String? error;
   int filter = 0; // 0 全部 / 1 未读 / 2 提及与回复
@@ -85,11 +85,21 @@ class _ActivityPageState extends State<ActivityPage> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final visible = _visible;
+    final unread = items.where((n) => !_isRead(n)).toList();
     return Scaffold(
       backgroundColor: groupedSurface(theme),
       appBar: AppBar(
         title: const Text('消息动态'),
         actions: [
+          if (unread.isNotEmpty)
+            IconButton(
+              tooltip: '将当前消息全部标为已读（仅本机）',
+              onPressed: () {
+                widget.state.markNotificationsRead(unread.map((n) => n.id));
+                setState(() {});
+              },
+              icon: Badge.count(count: unread.length, child: const Icon(Icons.done_all)),
+            ),
           IconButton(
             tooltip: '刷新动态',
             onPressed: loading ? null : _load,
@@ -232,7 +242,8 @@ class _ActivityPageState extends State<ActivityPage> {
                                 key: ValueKey('notification-${item.id}'),
                                 borderRadius: BorderRadius.circular(20),
                                 onTap: () {
-                                  setState(() => locallyRead.add(item.id));
+                                  widget.state.markNotificationsRead([item.id]);
+                                  setState(() {});
                                   widget.onOpen(item);
                                 },
                                 child: Padding(

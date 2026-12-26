@@ -154,7 +154,7 @@ class DiscourseRepository implements ForumRepository {
         : origin.resolve(target);
     final headers = <String, String>{
       'Accept': 'application/json',
-      'User-Agent': 'ShuiyuanFlow/0.3.4',
+      'User-Agent': 'ShuiyuanFlow/0.3.5-preview.1',
       if (proxy != null) ...{
         'X-Shuiyuan-Key': apiKey,
         'X-Shuiyuan-Client-Id': clientId,

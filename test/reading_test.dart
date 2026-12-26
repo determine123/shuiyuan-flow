@@ -39,7 +39,7 @@ class _LongThreadRepo extends DemoRepository {
       return TopicThread(all.take(20).toList(), stream, 40);
     }
     final start = (postNumber - 4).clamp(1, 40);
-    final end = (postNumber + 4).clamp(1, 41);
+    final end = (postNumber + 4).clamp(1, all.length);
     return TopicThread(all.sublist(start - 1, end), stream, 40);
   }
 }
@@ -92,6 +92,33 @@ Future<AppState> start(
 }
 
 void main() {
+  testWidgets('跳往远处后保存可见楼层，重开可继续阅读', (tester) async {
+    final repo = _LongThreadRepo();
+    final state = await start(tester, repo: repo);
+    final title = find.text('欢迎来到源流 · 让交流自然发生');
+    await tester.tap(title);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('跳楼'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('末楼'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
+    final id = state.history.first.id;
+    final saved = state.savedFloor(id);
+    expect(saved, greaterThan(1));
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
+    await tester.tap(title);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('跳楼'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('继续阅读 · $saved 楼'));
+    await tester.pumpAndSettle();
+    expect(find.text('#$saved'), findsOneWidget);
+    await state.clearHistory();
+    expect(state.savedFloor(id), isNull);
+  });
+
   testWidgets('发现页提供「精品」与热门标签筛选，选择标签会清空分类与搜索词', (tester) async {
     await start(tester);
     final filters = find.byKey(const Key('feed-filters'));

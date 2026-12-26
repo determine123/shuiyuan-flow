@@ -15,9 +15,11 @@ import 'categories_page.dart';
 import 'christmas.dart';
 import 'context_pane.dart';
 import 'format.dart';
+import 'file_actions.dart';
 import 'forum_api.dart';
 import 'forum_html.dart';
 import 'lightbox.dart';
+import 'local_collection.dart';
 import 'media_image.dart';
 import 'markdown_preview.dart';
 import 'models.dart';
@@ -1437,88 +1439,83 @@ class _HomePageState extends State<HomePage> {
           title: '把值得重读的内容留在这里',
           message: '点击话题右侧的书签，即可本地收藏。',
         )
-      : ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10, top: 4),
-              child: Text(
-                '我的收藏',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-            ),
-            ...widget.state.bookmarks.map(_topicCard),
-          ],
+      : LocalCollection<Topic>(
+          key: ValueKey(('收藏', widget.state.username)),
+          name: '收藏',
+          heading: Text('我的收藏', style: Theme.of(context).textTheme.headlineSmall),
+          items: widget.state.bookmarks.reversed.toList(),
+          searchText: topicSearchText,
+          orders: topicOrders,
+          card: (t) => TopicCard(
+            state: widget.state,
+            topic: t,
+            category: category(t.categoryId),
+            onTap: () => openTopic(t),
+          ),
         );
+
   Widget _drafts() => widget.state.drafts.isEmpty
       ? const EmptyState(
           icon: Icons.edit_note,
           title: '每个想法都值得留下',
           message: '写点什么，再保存为草稿，随时回来继续。',
         )
-      : ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10, top: 4),
-              child: Text(
-                '本地草稿',
-                style: Theme.of(context).textTheme.headlineSmall,
+      : LocalCollection<Draft>(
+          key: ValueKey(('草稿', widget.state.username)),
+          name: '草稿',
+          heading: Text('本地草稿', style: Theme.of(context).textTheme.headlineSmall),
+          items: widget.state.drafts,
+          searchText: (d) => '${d.title} ${d.body}',
+          card: (d) => Card(
+            child: ListTile(
+              contentPadding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
+              title: Text(
+                d.title.isEmpty ? '未命名草稿' : d.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleMedium,
               ),
-            ),
-            ...widget.state.drafts.map(
-              (d) => Card(
-                child: ListTile(
-                  contentPadding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
-                  title: Text(
-                    d.title.isEmpty ? '未命名草稿' : d.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  subtitle: Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      d.body,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  onTap: () => compose(d),
-                  trailing: IconButton(
-                    tooltip: '删除草稿',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () async {
-                      final yes = await showDialog<bool>(
-                        context: context,
-                        builder: (c) => AlertDialog(
-                          title: const Text('删除这篇草稿？'),
-                          content: const Text('删除后无法恢复。'),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(c),
-                              child: const Text('取消'),
-                            ),
-                            FilledButton(
-                              onPressed: () => Navigator.pop(c, true),
-                              child: const Text('删除'),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (yes == true) {
-                        try {
-                          await widget.state.deleteDraft(d.id);
-                        } catch (e) {
-                          if (mounted) showMessage(context, e);
-                        }
-                      }
-                    },
-                  ),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  d.body,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
+              onTap: () => compose(d),
+              trailing: IconButton(
+                tooltip: '删除草稿',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () async {
+                  final yes = await showDialog<bool>(
+                    context: context,
+                    builder: (c) => AlertDialog(
+                      title: const Text('删除这篇草稿？'),
+                      content: const Text('删除后无法恢复。'),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(c),
+                          child: const Text('取消'),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.pop(c, true),
+                          child: const Text('删除'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (yes == true) {
+                    try {
+                      await widget.state.deleteDraft(d.id);
+                    } catch (e) {
+                      if (mounted) showMessage(context, e);
+                    }
+                  }
+                },
+              ),
             ),
-          ],
+          ),
         );
 }
 
@@ -2059,6 +2056,7 @@ class _ThreadPageState extends State<ThreadPage> {
   void initState() {
     super.initState();
     widget.state.addListener(_onStateChanged);
+    _resumeFloor = widget.state.savedFloor(widget.topic.id);
     _scroll.addListener(_onScroll);
     load();
   }
@@ -2074,6 +2072,7 @@ class _ThreadPageState extends State<ThreadPage> {
   @override
   void dispose() {
     widget.state.removeListener(_onStateChanged);
+    _saveTimer?.cancel();
     _progress.dispose();
     _showTop.dispose();
     _showTitle.dispose();
@@ -2081,7 +2080,33 @@ class _ThreadPageState extends State<ThreadPage> {
     super.dispose();
   }
 
-  void _onScroll() => _updateProgress();
+  late final int? _resumeFloor;
+  Timer? _saveTimer;
+
+  void _onScroll() {
+    _updateProgress();
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 350), _rememberFloor);
+  }
+
+  void _rememberFloor() {
+    if (!mounted || !_scroll.hasClients || !identical(source, widget.state.repository)) return;
+    final viewport = _scroll.position.context.notificationContext?.findRenderObject();
+    if (viewport is! RenderBox || !viewport.hasSize) return;
+    final top = viewport.localToGlobal(Offset.zero).dy;
+    int? current;
+    for (final post in posts) {
+      final box = _postKeys[post.id]?.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+      final y = box.localToGlobal(Offset.zero).dy - top;
+      if (y >= viewport.size.height) break;
+      if (y + box.size.height > 0) {
+        current = post.number;
+        if (y + box.size.height > viewport.size.height * .3) break;
+      }
+    }
+    if (current != null) widget.state.saveFloor(widget.topic.id, current);
+  }
 
   /// 根据滚动位置刷新阅读进度与「回到顶部」显隐；只在值变化时通知，避免整页重建。
   void _updateProgress() {
@@ -2146,7 +2171,8 @@ class _ThreadPageState extends State<ThreadPage> {
             .toList();
         final next = await source.morePosts(widget.topic.id, ids);
         if (!mounted) return;
-        posts = [...posts, ...next];
+        final merged = {for (final p in [...posts, ...next]) p.number: p};
+        posts = merged.values.toList()..sort((a, b) => a.number.compareTo(b.number));
       } else {
         final result = await source.thread(widget.topic.id);
         if (!mounted) return;
@@ -2259,7 +2285,7 @@ class _ThreadPageState extends State<ThreadPage> {
   Future<void> _openJumpDialog() async {
     final floor = await showDialog<int>(
       context: context,
-      builder: (_) => _JumpFloorDialog(highest: highest),
+      builder: (_) => _JumpFloorDialog(highest: highest, resume: _resumeFloor),
     );
     if (!mounted || floor == null) return;
     await _jumpTo(floor);
@@ -3041,7 +3067,8 @@ class _ThreadPageState extends State<ThreadPage> {
 /// 跳楼对话框：输入 1–highest 的楼层号，非法输入就地提示。
 class _JumpFloorDialog extends StatefulWidget {
   final int highest;
-  const _JumpFloorDialog({required this.highest});
+  final int? resume;
+  const _JumpFloorDialog({required this.highest, this.resume});
   @override
   State<_JumpFloorDialog> createState() => _JumpFloorDialogState();
 }
@@ -3068,7 +3095,8 @@ class _JumpFloorDialogState extends State<_JumpFloorDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: const Text('跳转到楼层'),
-    content: TextField(
+    content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      TextField(
       key: const Key('jump-floor'),
       controller: controller,
       autofocus: true,
@@ -3078,7 +3106,16 @@ class _JumpFloorDialogState extends State<_JumpFloorDialog> {
         errorText: errorText,
       ),
       onSubmitted: (_) => submit(),
-    ),
+      ),
+      Wrap(children: [
+        TextButton(onPressed: () => Navigator.pop(context, 1), child: const Text('首楼')),
+        if (widget.highest > 1)
+          TextButton(onPressed: () => Navigator.pop(context, widget.highest), child: const Text('末楼')),
+        if ((widget.resume ?? 0) > 1 && widget.resume! <= widget.highest)
+          TextButton(onPressed: () => Navigator.pop(context, widget.resume),
+            child: Text('继续阅读 · ${widget.resume} 楼')),
+      ]),
+    ])),
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
@@ -3905,7 +3942,7 @@ class SettingsPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '版本 0.3.4 · 非官方客户端\nAndroid / iOS / Windows / macOS / Linux',
+                  '版本 0.3.5-preview.1 · 非官方客户端\nAndroid / iOS / Windows / macOS / Linux',
                   style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 10),
@@ -3917,6 +3954,14 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 10),
+                if (hasFileActions)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.file_download_outlined),
+                    title: const Text('导出收藏和草稿'),
+                    subtitle: const Text('保存为明文 JSON，包含草稿正文，不含登录凭据。'),
+                    onTap: () => exportCollections(context, state),
+                  ),
                 Text(
                   '隐私：收藏、草稿和设置保存在本机；访问密钥保存到系统安全存储。无广告、无分析上报、无上游自动更新。',
                   style: theme.textTheme.bodySmall?.copyWith(
@@ -3939,7 +3984,7 @@ class SettingsPage extends StatelessWidget {
                       onPressed: () => showLicensePage(
                         context: context,
                         applicationName: '源流 · Shuiyuan Flow',
-                        applicationVersion: '0.3.4',
+                        applicationVersion: '0.3.5-preview.1',
                       ),
                       child: const Text('开源许可证'),
                     ),
@@ -4766,7 +4811,7 @@ class _ProfilePageState extends State<ProfilePage> {
             onTap: () => showLicensePage(
               context: context,
               applicationName: '源流 · Shuiyuan Flow',
-              applicationVersion: '0.3.4',
+              applicationVersion: '0.3.5-preview.1',
             ),
           ),
         ],
@@ -4993,34 +5038,34 @@ class HistoryPage extends StatelessWidget {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 850),
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                Text(
-                  '最近阅读 ${items.length} 条 · 仅保存在本机',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 8),
-                for (final topic in items)
-                  TopicCard(
-                    state: state,
-                    topic: topic,
-                    category: const ForumCategory(0, '话题', '607D8B'),
-                    onTap: () {
-                      state.recordVisit(topic);
-                      Navigator.push(
-                        context,
-                        appRoute(
-                          (_) => ThreadPage(
-                            state: state,
-                            topic: topic,
-                            category: const ForumCategory(0, '话题', '607D8B'),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-              ],
+            child: LocalCollection<Topic>(
+              key: ValueKey(('历史', state.username)),
+              name: '浏览历史',
+              items: items,
+              searchText: topicSearchText,
+              orders: topicOrders,
+              heading: Text(
+                '最近阅读 ${items.length} 条 · 仅保存在本机',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              card: (topic) => TopicCard(
+                state: state,
+                topic: topic,
+                category: const ForumCategory(0, '话题', '607D8B'),
+                onTap: () {
+                  state.recordVisit(topic);
+                  Navigator.push(
+                    context,
+                    appRoute(
+                      (_) => ThreadPage(
+                        state: state,
+                        topic: topic,
+                        category: const ForumCategory(0, '话题', '607D8B'),
+                      ),
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         );

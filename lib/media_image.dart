@@ -227,7 +227,7 @@ class CommunityImageLoader {
     final community = proxyUrl || isCommunityMediaUrl(url);
     final headers = <String, String>{
       'Accept': 'image/avif,image/webp,image/*,*/*;q=0.8',
-      'User-Agent': 'ShuiyuanFlow/0.3.4',
+      'User-Agent': 'ShuiyuanFlow/0.3.5-preview.1',
       if (community) ...auth.credentialHeadersFor(url),
     };
     http.Response response;

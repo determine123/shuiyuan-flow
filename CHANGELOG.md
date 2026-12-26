@@ -2,9 +2,17 @@
 
 源流 · Shuiyuan Flow 的版本变更记录。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，提交信息遵循 Conventional Commits，可由 `git cliff` 按 `cliff.toml` 生成（见 [发版流程](docs/release.md)）。
 
-版本号取自 `pubspec.yaml`（`0.3.4+7`），Git tag 使用 `vX.Y.Z`。
+版本号取自 `pubspec.yaml`（`0.3.5-preview.1+8`），Git tag 使用 `vX.Y.Z`。
 
 ## [Unreleased]
+
+## [0.3.5-preview.1] - 2026-12-26
+
+- 话题阅读支持记录楼层，在「跳楼」中继续阅读或直达首楼、末楼。修正补载后的楼层顺序。
+- 收藏、浏览历史和草稿支持本机多关键词查找。收藏和浏览历史可切换排序。
+- 消息页显示未读数量，支持本机全部已读和跨重启保留。
+- Android 灯箱支持保存和分享图片。应用设置可导出收藏和草稿，JSON 含明文草稿，不含登录凭据。
+- 本地静态分析、167 项 Flutter 测试、7 项浏览验收和 13 项 Web 测试通过。尚未完成安卓真机和真实站点验证。
 
 ## [0.3.4] - 2026-12-26
 

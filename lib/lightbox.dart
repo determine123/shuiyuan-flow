@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'media_image.dart';
+import 'file_actions.dart';
 
 /// 灯箱里的一张图片：地址与可选说明文字（来自 Markdown 的 alt / title）。
 class LightboxImage {
@@ -174,6 +175,17 @@ class _ImageLightboxState extends State<_ImageLightbox> {
                         ),
                       ] else
                         const Spacer(),
+                      if (hasFileActions && widget.images[_index].url.startsWith('http'))
+                        PopupMenuButton<String>(
+                          tooltip: '图片操作',
+                          icon: const Icon(Icons.more_vert, color: Colors.white),
+                          onSelected: (method) => exportImage(context, method,
+                              widget.images[_index].url, widget.auth),
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(value: 'save', child: Text('保存图片')),
+                            PopupMenuItem(value: 'share', child: Text('分享图片')),
+                          ],
+                        ),
                       IconButton(
                         key: const Key('lightbox-close'),
                         tooltip: '关闭',

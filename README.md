@@ -21,7 +21,9 @@
 
 ## 下载安装
 
-最新版本 `v0.3.4` · [GitHub Releases](https://github.com/determine123/shuiyuan-flow/releases) · [更新日志](CHANGELOG.md) · [GPL-3.0 开源](LICENSE)
+[下载 v0.3.5-preview.1 预览版](https://github.com/determine123/shuiyuan-flow/releases/tag/v0.3.5-preview.1) · 可覆盖安装 v0.3.4，尚未完成真机验证。
+
+上一版 `v0.3.4` · [GitHub Releases](https://github.com/determine123/shuiyuan-flow/releases) · [更新日志](CHANGELOG.md) · [GPL-3.0 开源](LICENSE)
 
 | 平台 | 支持格式与架构 | 状态与获取方式 |
 | --- | --- | --- |

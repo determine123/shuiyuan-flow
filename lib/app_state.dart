@@ -69,7 +69,36 @@ class AppState extends ChangeNotifier {
     );
   }
   String get _scope => repository.isDemo ? 'demo' : 'live-$username';
+  final readNotifications = <int>{};
+
+  Future<void> markNotificationsRead(Iterable<int> ids) async {
+    readNotifications.addAll(ids);
+    while (readNotifications.length > 500) {
+      readNotifications.remove(readNotifications.first);
+    }
+    notifyListeners();
+    await prefs.setStringList('$_scope-read-notices',
+        readNotifications.map((id) => '$id').toList());
+  }
+
+  int? savedFloor(int id) => prefs.getInt('$_scope-floor-$id');
+
+  Future<void> saveFloor(int id, int floor) async {
+    if (floor < 1 || savedFloor(id) == floor) return;
+    await prefs.setInt('$_scope-floor-$id', floor);
+  }
+
+  String exportCollections() => jsonEncode({
+    'format': 'shuiyuan-flow/1',
+    'bookmarks': bookmarks.map((t) => t.toJson()).toList(),
+    'drafts': drafts.map((d) => d.toJson()).toList(),
+  });
+
   void _loadLocalData() {
+    readNotifications
+      ..clear()
+      ..addAll((prefs.getStringList('$_scope-read-notices') ?? [])
+          .map(int.tryParse).whereType<int>());
     bookmarks = _parseItems('$_scope-bookmarks', Topic.fromJson);
     drafts = _parseItems('$_scope-drafts', Draft.fromJson);
     history = _parseItems('$_scope-history', Topic.fromJson);
@@ -299,7 +328,9 @@ class AppState extends ChangeNotifier {
 
   Future<void> clearHistory() async {
     history = [];
-    await prefs.remove('$_scope-history');
+    final prefix = '$_scope-floor-';
+    final keys = prefs.getKeys().where((key) => key.startsWith(prefix)).toList();
+    await Future.wait([prefs.remove('$_scope-history'), ...keys.map(prefs.remove)]);
     notifyListeners();
   }
 
