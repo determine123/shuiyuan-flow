@@ -10,6 +10,59 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shuiyuan_flow/update_page.dart';
 
 void main() {
+  test('重连间隔递增，等待期间取消后不再下载', () async {
+    final times = <int>[];
+    var count = 0;
+    await retryTransfer(
+      () async {
+        count++;
+        throw const SocketException('offline');
+      },
+      cancelled: () => times.length == 4,
+      onRetry: (_) {},
+      waitForRetry: (n, t) async {
+        times.add(t);
+      },
+    );
+    expect(times, [1, 2, 4, 8]);
+    expect(count, 4);
+  });
+  for (final data in [
+    [
+      [1],
+      [2, 3, 4],
+    ],
+    [
+      [1],
+    ],
+    [
+      [9, 2, 3, 4],
+    ],
+  ]) {
+    test('忽略 Range 时核对并保留断点 $data', () async {
+      final dir = await Directory.systemTemp.createTemp();
+      addTearDown(() => dir.delete(recursive: true));
+      final f = File('${dir.path}/a.part');
+      await f.writeAsBytes([1, 2]);
+      final op = downloadUpdate(
+        MockClient.streaming(
+          (r, _) async => http.StreamedResponse(Stream.fromIterable(data), 200),
+        ),
+        Uri.https('example.org', '/a'),
+        f,
+        4,
+        (_) {},
+      );
+      if (data.length == 2) {
+        await op;
+        expect(await f.readAsBytes(), [1, 2, 3, 4]);
+      } else {
+        await expectLater(op, throwsA(isA<Exception>()));
+        expect(await f.readAsBytes(), [1, 2]);
+      }
+    });
+  }
+
   test('传输提前结束后自动从磁盘断点恢复', () async {
     final dir = await Directory.systemTemp.createTemp();
     addTearDown(() => dir.delete(recursive: true));
@@ -49,7 +102,7 @@ void main() {
     );
     expect(count, 1);
   });
-  test('持续断网最多重试两次', () async {
+  test('持续断网最多重试四次', () async {
     var count = 0;
     await expectLater(
       retryTransfer(
@@ -63,7 +116,7 @@ void main() {
       ),
       throwsA(isA<http.ClientException>()),
     );
-    expect(count, 3);
+    expect(count, 5);
   });
 
   setUp(() => SharedPreferences.setMockInitialValues({}));

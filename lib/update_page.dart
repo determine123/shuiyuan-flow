@@ -2,12 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 
-const flowVersion = '0.3.5-preview.6';
+const flowVersion = '0.3.5-preview.7';
 const _channel = MethodChannel('flow/update');
 const _repo = 'determine123/shuiyuan-flow';
 
@@ -123,6 +124,7 @@ Future<void> retryTransfer(
   Future<void> Function() attempt, {
   required bool Function() cancelled,
   required void Function(int) onRetry,
+  Future<void> Function(int, int)? waitForRetry,
   Duration delay = const Duration(seconds: 1),
 }) async {
   for (var n = 0; !cancelled(); n++) {
@@ -131,18 +133,23 @@ Future<void> retryTransfer(
       return;
     } on Exception catch (e) {
       if (cancelled()) return;
-      if (n >= 2 ||
+      if (n >= 4 ||
           !(e is TimeoutException ||
               e is SocketException ||
               e is http.ClientException))
         rethrow;
       onRetry(n + 1);
-      await Future<void>.delayed(delay * (1 << n));
+      if (cancelled()) return;
+      if (waitForRetry != null) {
+        await waitForRetry(n + 1, 1 << n);
+      } else {
+        await Future<void>.delayed(delay * (1 << n));
+      }
     }
   }
 }
 
-/// 仅在服务器确认分段范围后追加。忽略 Range 返回 200 时从头写入。
+/// 仅在服务器确认分段范围后追加。返回全量数据时逐段核对已有内容，避免清空断点。
 Future<void> downloadUpdate(
   http.Client client,
   Uri url,
@@ -172,6 +179,7 @@ Future<void> downloadUpdate(
     await response.stream.listen(null).cancel();
     throw http.ClientException('下载服务暂不可用');
   }
+  final prefix = response.statusCode == 200 ? offset : 0;
   if (response.statusCode == 200) {
     offset = 0;
   } else if (response.statusCode != 206 ||
@@ -191,7 +199,7 @@ Future<void> downloadUpdate(
     throw const HttpException('安装包响应异常，已保留进度');
   }
   onResponse?.call(offset > 0);
-  RandomAccessFile? sink;
+  RandomAccessFile? sink, reader;
   try {
     await for (final chunk in response.stream.timeout(
       const Duration(seconds: 25),
@@ -199,16 +207,31 @@ Future<void> downloadUpdate(
       if (cancelled?.call() == true) return;
       if (chunk.isEmpty) continue;
       if (offset + chunk.length > size) throw const FormatException();
+      var skip = 0;
+      if (offset < prefix) {
+        reader ??= await temp.open();
+        skip = (prefix - offset).clamp(0, chunk.length);
+        if (!listEquals(await reader.read(skip), chunk.sublist(0, skip))) {
+          throw const HttpException('已有数据与安装包不一致，请清除下载进度后重试');
+        }
+        offset += skip;
+        if (offset == prefix) {
+          await reader.close();
+          reader = null;
+        }
+        if (skip == chunk.length) continue;
+      }
       sink ??= await temp.open(
         mode: offset > 0 ? FileMode.append : FileMode.write,
       );
-      await sink.writeFrom(chunk);
-      offset += chunk.length;
+      await sink.writeFrom(chunk, skip);
+      offset += chunk.length - skip;
       if (cancelled?.call() == true) return;
       progress(offset);
       if (cancelled?.call() == true) return;
     }
   } finally {
+    await reader?.close();
     await sink?.close();
   }
   if (offset != size) throw http.ClientException('下载提前结束');
@@ -229,6 +252,32 @@ class _UpdatePageState extends State<UpdatePage> {
   File get partial => File('${file!.path}.$digest.part');
   bool downloading = false, paused = false;
   http.Client? transfer;
+  Completer<void>? wake;
+  void wakeRetry() {
+    final w = wake;
+    if (w != null && !w.isCompleted) w.complete();
+  }
+
+  Future<void> waitRetry(int attempt, int seconds) async {
+    final w = Completer<void>();
+    wake = w;
+    try {
+      for (
+        var left = seconds;
+        left > 0 && mounted && !paused && !w.isCompleted;
+        left--
+      ) {
+        setState(() => status = '连接中断，$left 秒后自动续传（$attempt/4）');
+        await Future.any([
+          w.future,
+          Future<void>.delayed(const Duration(seconds: 1)),
+        ]);
+      }
+    } finally {
+      wake = null;
+      if (mounted && !paused) setState(() => status = '正在重新连接…');
+    }
+  }
 
   @override
   void initState() {
@@ -238,6 +287,7 @@ class _UpdatePageState extends State<UpdatePage> {
 
   @override
   void dispose() {
+    wakeRetry();
     transfer?.close();
     client.close();
     super.dispose();
@@ -327,17 +377,15 @@ class _UpdatePageState extends State<UpdatePage> {
                   status = resumed
                       ? '正在断点续传…'
                       : received > 0
-                      ? '服务器从头传输，正在重新下载…'
+                      ? '服务器返回完整文件，正在核对已有进度…'
                       : '正在下载…';
-                  if (!resumed) received = 0;
                 });
               },
             );
           },
           cancelled: () => paused || !mounted,
-          onRetry: (n) {
-            setState(() => status = '连接中断，准备自动续传（$n/2）…');
-          },
+          onRetry: (_) => transfer?.close(),
+          waitForRetry: waitRetry,
         );
         if (!mounted || paused) return;
         setState(() => downloading = false);
@@ -454,12 +502,15 @@ class _UpdatePageState extends State<UpdatePage> {
             child: const Text('清除下载进度'),
           ),
         ],
+        if (wake != null && !paused)
+          FilledButton.tonal(onPressed: wakeRetry, child: const Text('立即重连')),
         if (downloading)
           TextButton(
             onPressed: paused
                 ? null
                 : () {
                     setState(() => paused = true);
+                    wakeRetry();
                     transfer?.close();
                   },
             child: Text(paused ? '正在暂停…' : '暂停下载'),
@@ -483,7 +534,7 @@ class _UpdatePageState extends State<UpdatePage> {
           ),
         const SizedBox(height: 18),
         const Text(
-          '优先从源流官网检查更新，从 GitHub 下载。下载完成后校验文件和应用签名，安装需系统确认。网络中断最多自动重连两次。暂停或离开后可回来继续，服务器不支持续传时从头下载。',
+          '优先从源流官网检查更新，从 GitHub 下载。下载完成后校验文件和应用签名，安装需系统确认。网络中断最多自动重连四次。暂停或离开后可回来继续，服务器不支持续传时重新传输并核对已有数据。',
         ),
         if (version.isNotEmpty)
           Padding(padding: const EdgeInsets.only(top: 20), child: Text(notes)),

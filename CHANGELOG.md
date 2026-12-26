@@ -2,7 +2,13 @@
 
 源流 · Shuiyuan Flow 的版本变更记录。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，提交信息遵循 Conventional Commits，可由 `git cliff` 按 `cliff.toml` 生成（见 [发版流程](docs/release.md)）。
 
-版本号取自 `pubspec.yaml`（`0.3.5-preview.6+13`），Git tag 使用 `vX.Y.Z`。
+版本号取自 `pubspec.yaml`（`0.3.5-preview.7+14`），Git tag 使用 `vX.Y.Z`。
+
+## 0.3.5-preview.7 — 2026-12-27
+
+- 下载中断时按 1、2、4、8 秒间隔重试，支持倒计时期间立即重连或暂停。
+- 服务器忽略续传请求时核对已有文件前缀，连接再次中断也保留原断点。
+- 从 preview.6 更新时仍由旧版执行两次自动重试。四次重试和倒计时在安装 preview.7 后的下一次更新生效。
 
 ## 0.3.5-preview.6 — 2026-12-27
 
