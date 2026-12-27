@@ -2,7 +2,13 @@
 
 源流 · Shuiyuan Flow 的版本变更记录。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，提交信息遵循 Conventional Commits，可由 `git cliff` 按 `cliff.toml` 生成（见 [发版流程](docs/release.md)）。
 
-版本号取自 `pubspec.yaml`（`0.3.5-preview.7+14`），Git tag 使用 `vX.Y.Z`。
+版本号取自 `pubspec.yaml`（`0.3.5-preview.8+15`），Git tag 使用 `vX.Y.Z`。
+
+## 0.3.5-preview.8 — 2026-12-27
+
+- 支持服务器分段返回安装包，逐段续传直到完成。
+- 校验续传起点和总长度，异常响应保留已有进度。
+- 从 preview.7 升级可测试重连倒计时、立即重连和暂停续传。分段处理改进将在安装本版后生效。
 
 ## 0.3.5-preview.7 — 2026-12-27
 

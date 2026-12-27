@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 
-const flowVersion = '0.3.5-preview.7';
+const flowVersion = '0.3.5-preview.8';
 const _channel = MethodChannel('flow/update');
 const _repo = 'determine123/shuiyuan-flow';
 
@@ -166,75 +166,86 @@ Future<void> downloadUpdate(
   }
   if (offset > size) offset = 0;
   if (cancelled?.call() == true) return;
-  final request = http.Request('GET', url);
-  if (offset > 0) request.headers['Range'] = 'bytes=$offset-';
-  final response = await client
-      .send(request)
-      .timeout(const Duration(seconds: 20));
-  if (cancelled?.call() == true) {
-    await response.stream.listen(null).cancel();
-    return;
-  }
-  if ([408, 500, 502, 503, 504].contains(response.statusCode)) {
-    await response.stream.listen(null).cancel();
-    throw http.ClientException('下载服务暂不可用');
-  }
-  final prefix = response.statusCode == 200 ? offset : 0;
-  if (response.statusCode == 200) {
-    offset = 0;
-  } else if (response.statusCode != 206 ||
-      response.headers['content-range'] != 'bytes $offset-${size - 1}/$size') {
-    await response.stream.listen(null).cancel();
-    if (response.statusCode == 416) {
-      if (await temp.exists()) await temp.delete();
+  while (offset < size) {
+    final request = http.Request('GET', url);
+    if (offset > 0) request.headers['Range'] = 'bytes=$offset-';
+    final response = await client
+        .send(request)
+        .timeout(const Duration(seconds: 20));
+    if (cancelled?.call() == true) {
+      await response.stream.listen(null).cancel();
+      return;
     }
-    throw HttpException('下载响应无效（HTTP ${response.statusCode}），请重试');
-  }
-  if ((response.contentLength != null &&
-          response.contentLength != size - offset) ||
-      (response.headers['content-type'] ?? '').toLowerCase().contains(
-        'text/html',
-      )) {
-    await response.stream.listen(null).cancel();
-    throw const HttpException('安装包响应异常，已保留进度');
-  }
-  onResponse?.call(offset > 0);
-  RandomAccessFile? sink, reader;
-  try {
-    await for (final chunk in response.stream.timeout(
-      const Duration(seconds: 25),
-    )) {
-      if (cancelled?.call() == true) return;
-      if (chunk.isEmpty) continue;
-      if (offset + chunk.length > size) throw const FormatException();
-      var skip = 0;
-      if (offset < prefix) {
-        reader ??= await temp.open();
-        skip = (prefix - offset).clamp(0, chunk.length);
-        if (!listEquals(await reader.read(skip), chunk.sublist(0, skip))) {
-          throw const HttpException('已有数据与安装包不一致，请清除下载进度后重试');
-        }
-        offset += skip;
-        if (offset == prefix) {
-          await reader.close();
-          reader = null;
-        }
-        if (skip == chunk.length) continue;
+    if ([408, 500, 502, 503, 504].contains(response.statusCode)) {
+      await response.stream.listen(null).cancel();
+      throw http.ClientException('下载服务暂不可用');
+    }
+    final prefix = response.statusCode == 200 ? offset : 0;
+    var end = size;
+    if (response.statusCode == 200) {
+      offset = 0;
+    } else if (response.statusCode == 206) {
+      final match = RegExp(r'^bytes (\d+)-(\d+)/(\d+)$')
+          .firstMatch(response.headers['content-range'] ?? '');
+      if (match == null ||
+          int.tryParse(match[1]!) != offset ||
+          int.tryParse(match[3]!) != size ||
+          int.parse(match[2]!) < offset ||
+          int.parse(match[2]!) >= size) {
+        await response.stream.listen(null).cancel();
+        throw const HttpException('续传区间异常，已保留进度');
       }
-      sink ??= await temp.open(
-        mode: offset > 0 ? FileMode.append : FileMode.write,
-      );
-      await sink.writeFrom(chunk, skip);
-      offset += chunk.length - skip;
-      if (cancelled?.call() == true) return;
-      progress(offset);
-      if (cancelled?.call() == true) return;
+      end = int.parse(match[2]!) + 1;
+    } else {
+      await response.stream.listen(null).cancel();
+      throw HttpException('下载响应无效（HTTP ${response.statusCode}），已保留进度');
     }
-  } finally {
-    await reader?.close();
-    await sink?.close();
+    if ((response.contentLength != null &&
+            response.contentLength != end - offset) ||
+        (response.headers['content-type'] ?? '').toLowerCase().contains(
+          'text/html',
+        )) {
+      await response.stream.listen(null).cancel();
+      throw const HttpException('安装包响应异常，已保留进度');
+    }
+    onResponse?.call(offset > 0);
+    RandomAccessFile? sink, reader;
+    try {
+      await for (final chunk in response.stream.timeout(
+        const Duration(seconds: 25),
+      )) {
+        if (cancelled?.call() == true) return;
+        if (chunk.isEmpty) continue;
+        if (offset + chunk.length > end) throw const FormatException();
+        var skip = 0;
+        if (offset < prefix) {
+          reader ??= await temp.open();
+          skip = (prefix - offset).clamp(0, chunk.length);
+          if (!listEquals(await reader.read(skip), chunk.sublist(0, skip))) {
+            throw const HttpException('已有数据与安装包不一致，请清除下载进度后重试');
+          }
+          offset += skip;
+          if (offset == prefix) {
+            await reader.close();
+            reader = null;
+          }
+          if (skip == chunk.length) continue;
+        }
+        sink ??= await temp.open(
+          mode: offset > 0 ? FileMode.append : FileMode.write,
+        );
+        await sink.writeFrom(chunk, skip);
+        offset += chunk.length - skip;
+        if (cancelled?.call() == true) return;
+        progress(offset);
+        if (cancelled?.call() == true) return;
+      }
+    } finally {
+      await reader?.close();
+      await sink?.close();
+    }
+    if (offset != end) throw http.ClientException('下载提前结束');
   }
-  if (offset != size) throw http.ClientException('下载提前结束');
 }
 
 class UpdatePage extends StatefulWidget {

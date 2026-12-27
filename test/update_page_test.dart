@@ -10,6 +10,54 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shuiyuan_flow/update_page.dart';
 
 void main() {
+  test('分段响应不足剩余长度时继续请求且不重复写入', () async {
+    final dir = await Directory.systemTemp.createTemp();
+    addTearDown(() => dir.delete(recursive: true));
+    final f = File('${dir.path}/a.part');
+    await f.writeAsBytes([1, 2]);
+    final ranges = <String?>[];
+    final client = MockClient((r) async {
+      ranges.add(r.headers['range']);
+      if (ranges.length == 1)
+        return http.Response.bytes(
+          [3],
+          206,
+          headers: {'content-range': 'bytes 2-2/5'},
+        );
+      return http.Response.bytes(
+        [4, 5],
+        206,
+        headers: {'content-range': 'bytes 3-4/5'},
+      );
+    });
+    await downloadUpdate(client, Uri.https('example.org', '/a'), f, 5, (_) {});
+    expect(ranges, ['bytes=2-', 'bytes=3-']);
+    expect(await f.readAsBytes(), [1, 2, 3, 4, 5]);
+  });
+  test('续传区间起点错误时保留断点', () async {
+    final dir = await Directory.systemTemp.createTemp();
+    addTearDown(() => dir.delete(recursive: true));
+    final f = File('${dir.path}/a.part');
+    await f.writeAsBytes([1, 2]);
+    await expectLater(
+      downloadUpdate(
+        MockClient(
+          (_) async => http.Response.bytes(
+            [3, 4],
+            206,
+            headers: {'content-range': 'bytes 1-2/4'},
+          ),
+        ),
+        Uri.https('example.org', '/a'),
+        f,
+        4,
+        (_) {},
+      ),
+      throwsA(isA<HttpException>()),
+    );
+    expect(await f.readAsBytes(), [1, 2]);
+  });
+
   test('重连间隔递增，等待期间取消后不再下载', () async {
     final times = <int>[];
     var count = 0;
@@ -242,7 +290,7 @@ void main() {
       );
       if (code == 416) {
         await expectLater(op, throwsA(isA<HttpException>()));
-        expect(await f.exists(), isFalse);
+        expect(await f.readAsString(), 'ab');
       } else {
         await op;
         expect(await f.readAsString(), 'abcd');

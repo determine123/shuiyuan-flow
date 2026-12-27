@@ -1,13 +1,13 @@
 [
   {
-    "tag_name": "v0.3.5-preview.7",
-    "body": "- 下载中断时按 1、2、4、8 秒间隔重试，支持倒计时期间立即重连或暂停。\n- 服务器忽略续传请求时核对已有文件前缀，连接再次中断也保留原断点。\n- 从 preview.6 更新时仍由旧版执行两次自动重试。四次重试和倒计时在安装 preview.7 后的下一次更新生效。",
+    "tag_name": "v0.3.5-preview.8",
+    "body": "- 支持服务器分段返回安装包，逐段续传直到完成。\n- 校验续传起点和总长度，异常响应保留已有进度。\n- 从 preview.7 升级可测试重连倒计时、立即重连和暂停续传。分段处理改进将在安装本版后生效。",
     "assets": [
       {
-        "name": "shuiyuan-flow-v0.3.5-preview.7-arm64.apk",
-        "size": 21301202,
-        "digest": "sha256:7b69c345f34f3660a3fb0df3bab5bcf240174142eebd03ece27a96f08f6a997e",
-        "browser_download_url": "https://github.com/determine123/shuiyuan-flow/releases/download/v0.3.5-preview.7/shuiyuan-flow-v0.3.5-preview.7-arm64.apk"
+        "name": "shuiyuan-flow-v0.3.5-preview.8-arm64.apk",
+        "size": 21301206,
+        "digest": "sha256:4a3ed3cfe87edb5886c42c360a8e34c85526581e7dee57b9c3fe5b0e0fb6ecdf",
+        "browser_download_url": "https://github.com/determine123/shuiyuan-flow/releases/download/v0.3.5-preview.8/shuiyuan-flow-v0.3.5-preview.8-arm64.apk"
       }
     ]
   }
